@@ -695,8 +695,8 @@ export const InventoryPage: React.FC = () => {
                                     isInStock
                                       ? 'In Stock'
                                       : isLow
-                                      ? 'Low Stock (Reorder)'
-                                      : 'Out of Stock'
+                                        ? 'Low Stock (Reorder)'
+                                        : 'Out of Stock'
                                   }
                                   sx={{
                                     height: 22,
@@ -705,20 +705,19 @@ export const InventoryPage: React.FC = () => {
                                     bgcolor: isInStock
                                       ? '#ECFDF5'
                                       : isLow
-                                      ? '#FEF2F2'
-                                      : '#F1F5F9',
+                                        ? '#FEF2F2'
+                                        : '#F1F5F9',
                                     color: isInStock
                                       ? '#059669'
                                       : isLow
-                                      ? '#DC2626'
-                                      : '#64748B',
-                                    border: `1px solid ${
-                                      isInStock
+                                        ? '#DC2626'
+                                        : '#64748B',
+                                    border: `1px solid ${isInStock
                                         ? '#A7F3D0'
                                         : isLow
-                                        ? '#FECACA'
-                                        : '#E2E8F0'
-                                    }`,
+                                          ? '#FECACA'
+                                          : '#E2E8F0'
+                                      }`,
                                   }}
                                 />
                               </TableCell>
@@ -1126,15 +1125,15 @@ export const InventoryPage: React.FC = () => {
             >
               {openingItemType === 'MATERIAL'
                 ? materials.map((m) => (
-                    <MenuItem key={m.id} value={m.id}>
-                      {m.material_code} - {m.name} ({m.unit_code || 'UOM'})
-                    </MenuItem>
-                  ))
+                  <MenuItem key={m.id} value={m.id}>
+                    {m.material_code} - {m.name} ({m.unit_code || 'UOM'})
+                  </MenuItem>
+                ))
                 : products.map((p) => (
-                    <MenuItem key={p.id} value={p.id}>
-                      {p.product_code} - {p.product_name}
-                    </MenuItem>
-                  ))}
+                  <MenuItem key={p.id} value={p.id}>
+                    {p.product_code} - {p.product_name}
+                  </MenuItem>
+                ))}
             </TextField>
 
             <TextField

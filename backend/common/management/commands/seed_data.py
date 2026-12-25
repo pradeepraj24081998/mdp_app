@@ -105,7 +105,7 @@ class Command(BaseCommand):
 
         # 3. Users
         users_seed = [
-            ('admin@mdp.com', 'admin', 'Admin', 'User', 'SUPER_ADMIN', True),
+            ('admin@gmail.com', 'admin', 'Admin', 'User', 'SUPER_ADMIN', True),
             ('manager@mdp.com', 'manager', 'Ramesh', 'Sharma', 'MANAGER', False),
             ('purchase@mdp.com', 'purchasemgr', 'Priya', 'Nair', 'PURCHASE_MANAGER', False),
             ('store@mdp.com', 'storemgr', 'Sunil', 'Verma', 'STORE_MANAGER', False),
@@ -121,12 +121,15 @@ class Command(BaseCommand):
                 u = User.objects.create_user(
                     email=email,
                     username=username,
-                    password='12345',
+                    password='123456' if email == 'admin@gmail.com' else '12345',
                     first_name=first_name,
                     last_name=last_name,
                     is_staff=is_staff,
                     is_superuser=is_staff
                 )
+            elif email == 'admin@gmail.com':
+                u.set_password('123456')
+                u.save(update_fields=['password'])
             user_objs[username] = u
             if role_code in role_objs:
                 UserRole.objects.get_or_create(user=u, role=role_objs[role_code])
