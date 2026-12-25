@@ -2174,8 +2174,7 @@ export const MastersPage: React.FC = () => {
                 label="Material Code"
                 value={matCode || nextMatCode || ''}
                 disabled
-                helperText="Auto-generated unique ID (Read-only)"
-                slotProps={{
+                  slotProps={{
                   input: {
                     readOnly: true,
                     startAdornment: (
@@ -2275,8 +2274,7 @@ export const MastersPage: React.FC = () => {
                 label="Product Code"
                 value={prodCode || nextProdCode || ''}
                 disabled
-                helperText="Auto-generated unique ID (Read-only)"
-                slotProps={{
+                  slotProps={{
                   input: {
                     readOnly: true,
                     startAdornment: (
@@ -2388,8 +2386,7 @@ export const MastersPage: React.FC = () => {
                 label="Vendor Code"
                 value={venCode || nextVenCode || ''}
                 disabled
-                helperText="Auto-generated unique ID (Read-only)"
-                slotProps={{
+                  slotProps={{
                   input: {
                     readOnly: true,
                     startAdornment: (
@@ -2506,8 +2503,7 @@ export const MastersPage: React.FC = () => {
                 label="Customer Code"
                 value={custCode || nextCustCode || ''}
                 disabled
-                helperText="Auto-generated unique ID (Read-only)"
-                slotProps={{
+                  slotProps={{
                   input: {
                     readOnly: true,
                     startAdornment: (
@@ -2629,7 +2625,6 @@ export const MastersPage: React.FC = () => {
               label="Unit Code"
               value={unitCode || nextUnitCode || ''}
               disabled
-              helperText="Auto-generated unique ID (Read-only)"
               slotProps={{
                 input: {
                   readOnly: true,
@@ -2689,7 +2684,6 @@ export const MastersPage: React.FC = () => {
               label="Production Unit Code"
               value={puCode || nextPuCode || ''}
               disabled
-              helperText="Auto-generated unique ID (Read-only)"
               slotProps={{
                 input: {
                   readOnly: true,
@@ -2772,7 +2766,6 @@ export const MastersPage: React.FC = () => {
               label="Warehouse Code"
               value={whCode || nextWhCode || ''}
               disabled
-              helperText="Auto-generated unique ID (Read-only)"
               slotProps={{
                 input: {
                   readOnly: true,

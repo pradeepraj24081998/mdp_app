@@ -940,7 +940,7 @@ export const SettingsPage: React.FC = () => {
                     size="small"
                     disabled
                     value="April 1 – March 31 (Indian Standard Fiscal Year)"
-                    helperText="Mandatory Indian GAAP statutory calendar"
+                    
                     sx={{ mb: 2 }}
                   />
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#18181B', mb: 1 }}>
@@ -951,7 +951,7 @@ export const SettingsPage: React.FC = () => {
                     size="small"
                     disabled
                     value="INR - Indian Rupee (₹)"
-                    helperText="Default transaction currency for accounts & purchases"
+                    
                   />
                 </Paper>
 
@@ -964,7 +964,7 @@ export const SettingsPage: React.FC = () => {
                     size="small"
                     disabled
                     value="Weighted Average Cost (WAC)"
-                    helperText="Strict double-entry real-time ledger accounting"
+                    
                     sx={{ mb: 2 }}
                   />
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#18181B', mb: 1 }}>
@@ -975,7 +975,7 @@ export const SettingsPage: React.FC = () => {
                     size="small"
                     disabled
                     value="Mandatory QC Verification Before Inward Posting"
-                    helperText="Damaged materials are automatically segregated to quarantine"
+                    
                   />
                 </Paper>
               </Box>

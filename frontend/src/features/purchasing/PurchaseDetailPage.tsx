@@ -676,16 +676,13 @@ export const PurchaseDetailPage: React.FC = () => {
         /* Alternative Quotes Comparison Tab */
         <Card>
           <CardContent sx={{ p: 3 }}>
-            <Typography variant="h3" sx={{ fontSize: '1.05rem', fontWeight: 700, mb: 1 }}>
-              Marketplace Spot Quotes for Material
-            </Typography>
-            <Typography variant="body2" sx={{ color: '#64748B', mb: 2 }}>
-              Compare rates with pre-approved vendors. If the current vendor cannot fulfill the order, you can split or switch vendors immediately.
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 2 }}>
+              Vendor Spot Quotes
             </Typography>
 
             {(!spotQuotes || spotQuotes.length === 0) ? (
               <Alert severity="info" sx={{ borderRadius: '8px' }}>
-                No active competing market quotes found for this item. You can still use "Buy Another Shop" to purchase from any approved vendor.
+                No competing quotes found.
               </Alert>
             ) : (
               <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid #E2E8F0' }}>

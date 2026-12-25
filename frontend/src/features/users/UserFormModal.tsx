@@ -296,7 +296,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ open, onClose, use
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               disabled={isEdit}
-              helperText={isEdit ? 'Unique login identifier (Cannot be edited)' : undefined}
+              
               placeholder="e.g. jdoe"
               slotProps={{
                 input: {

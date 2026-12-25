@@ -197,7 +197,7 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({ open, onClose, rol
               value={code || (!isEdit ? nextCode : '')}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               disabled={isEdit}
-              helperText={isEdit ? "System Role Code (Cannot be edited)" : "Auto-generated sequence code"}
+              
               slotProps={{
                 input: {
                   readOnly: isEdit,

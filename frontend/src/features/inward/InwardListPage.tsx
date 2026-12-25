@@ -439,7 +439,7 @@ export const InwardListPage: React.FC = () => {
                   </Typography>
                   {selectedPOObj.status === 'PARTIALLY_RECEIVED' && (
                     <Alert severity="info" sx={{ mt: 1, py: 0.5, fontSize: '0.78rem' }}>
-                      <strong>Pending Balance Delivery:</strong> This PO was previously partially received (or had damaged items). This gate inward receipt will record the replacement / pending balance arrival.
+                      Partially received PO — pending balance delivery.
                     </Alert>
                   )}
                 </Paper>

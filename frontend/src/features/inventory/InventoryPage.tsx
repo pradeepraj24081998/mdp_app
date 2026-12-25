@@ -902,9 +902,9 @@ export const InventoryPage: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* MODAL 1: PHYSICAL STOCK ADJUSTMENT */}
+      {/* MODAL 1: ADJUST STOCK */}
       <Dialog open={adjustOpen} onClose={() => setAdjustOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>Physical Stock Reconciliation & Adjustment</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>Adjust Stock</DialogTitle>
         <DialogContent>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
             <TextField
@@ -968,10 +968,7 @@ export const InventoryPage: React.FC = () => {
 
             <Box sx={{ p: 1.5, bgcolor: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
               <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>
-                Stock Adjustment Variance: {physicalQty - systemQty >= 0 ? `+${physicalQty - systemQty}` : physicalQty - systemQty} Units
-              </Typography>
-              <Typography variant="caption" sx={{ color: '#64748B' }}>
-                Physical stock will be updated and an immutable audit transaction will be appended to the ledger.
+                Variance: {physicalQty - systemQty >= 0 ? `+${physicalQty - systemQty}` : physicalQty - systemQty} Units
               </Typography>
             </Box>
 
@@ -1000,9 +997,9 @@ export const InventoryPage: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      {/* MODAL 2: INTER-FACILITY STOCK TRANSFER */}
+      {/* MODAL 2: TRANSFER STOCK */}
       <Dialog open={transferOpen} onClose={() => setTransferOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>Inter-Facility Stock Transfer</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>Transfer Stock</DialogTitle>
         <DialogContent>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
             <TextField
@@ -1083,17 +1080,11 @@ export const InventoryPage: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      {/* MODAL 3: ENTER OLD STOCK (OPENING STOCK MIGRATION) */}
+      {/* MODAL 3: ADD STOCK */}
       <Dialog open={openingOpen} onClose={() => setOpeningOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>
-          Enter Old / Opening Stock (Legacy Migration)
-        </DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>Add Stock</DialogTitle>
         <DialogContent>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
-            <Typography variant="body2" sx={{ color: '#64748B', fontSize: '0.84rem' }}>
-              Record existing legacy warehouse inventory into the system. This directly credits the usable stock balance and appends an immutable opening transaction to the audit ledger.
-            </Typography>
-
             <Box sx={{ display: 'flex', gap: 1 }}>
               <Chip
                 label="Raw / Packing Material"

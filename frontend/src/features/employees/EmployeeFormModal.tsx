@@ -270,7 +270,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, onCl
               required
               value={empCode}
               disabled
-              helperText={isEdit ? "Auto-generated System ID (Cannot be edited)" : "Auto-generated sequence code (Read-only)"}
+              
               slotProps={{
                 input: {
                   readOnly: true,

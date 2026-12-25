@@ -224,7 +224,7 @@ export const ProductionDetailPage: React.FC = () => {
               </Typography>
               {order.dispatches?.length === 0 ? (
                 <Alert severity="info" sx={{ borderRadius: '8px' }}>
-                  No raw materials have been issued to this production unit yet. Click "Dispatch Raw Material" to deduct stock from warehouse and transfer to factory floor.
+                  No raw materials dispatched yet.
                 </Alert>
               ) : (
                 <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid #E2E8F0' }}>
@@ -380,7 +380,7 @@ export const ProductionDetailPage: React.FC = () => {
               required
               value={dispHandler}
               onChange={(e) => setDispHandler(e.target.value)}
-              helperText="Mandatory assignment of the employee who transfers goods."
+              
             >
               {employees.map((emp) => (
                 <MenuItem key={emp.id} value={emp.id}>
@@ -452,7 +452,7 @@ export const ProductionDetailPage: React.FC = () => {
               label="Wastage / Breakage"
               value={consumeWastage}
               onChange={(e) => setConsumeWastage(parseFloat(e.target.value) || 0)}
-              helperText="Wastage is tracked and deducted from unit stock."
+              
             />
           </Box>
         </DialogContent>
@@ -483,7 +483,7 @@ export const ProductionDetailPage: React.FC = () => {
               required
               value={actualQty}
               onChange={(e) => setActualQty(parseFloat(e.target.value) || 0)}
-              helperText="This quantity will be added to finished goods usable inventory."
+              
             />
 
             <TextField

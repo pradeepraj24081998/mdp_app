@@ -163,7 +163,6 @@ export const MasterEditModal: React.FC<MasterEditModalProps> = ({
                 label="Material Code"
                 value={formData.material_code || ''}
                 disabled
-                helperText="Auto-generated System ID (Cannot be edited)"
                 slotProps={{
                   input: {
                     readOnly: true,
@@ -267,7 +266,6 @@ export const MasterEditModal: React.FC<MasterEditModalProps> = ({
                 label="Product Code"
                 value={formData.product_code || ''}
                 disabled
-                helperText="Auto-generated System ID (Cannot be edited)"
                 slotProps={{
                   input: {
                     readOnly: true,
@@ -363,7 +361,6 @@ export const MasterEditModal: React.FC<MasterEditModalProps> = ({
                 label="Vendor Code"
                 value={formData.vendor_code || ''}
                 disabled
-                helperText="Auto-generated System ID (Cannot be edited)"
                 slotProps={{
                   input: {
                     readOnly: true,
@@ -488,7 +485,6 @@ export const MasterEditModal: React.FC<MasterEditModalProps> = ({
                 label="Customer Code"
                 value={formData.customer_code || ''}
                 disabled
-                helperText="Auto-generated System ID (Cannot be edited)"
                 slotProps={{
                   input: {
                     readOnly: true,
@@ -618,7 +614,6 @@ export const MasterEditModal: React.FC<MasterEditModalProps> = ({
                 label="Unit Code"
                 value={formData.code || ''}
                 disabled
-                helperText="Auto-generated System ID (Cannot be edited)"
                 slotProps={{
                   input: {
                     readOnly: true,
@@ -662,7 +657,6 @@ export const MasterEditModal: React.FC<MasterEditModalProps> = ({
                 label="Production Unit Code"
                 value={formData.production_unit_code || ''}
                 disabled
-                helperText="Auto-generated System ID (Cannot be edited)"
                 slotProps={{
                   input: {
                     readOnly: true,
@@ -730,7 +724,6 @@ export const MasterEditModal: React.FC<MasterEditModalProps> = ({
                 label="Warehouse Code"
                 value={formData.warehouse_code || ''}
                 disabled
-                helperText="Auto-generated Code (Cannot be edited)"
                 slotProps={{
                   input: {
                     readOnly: true,
