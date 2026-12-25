@@ -95,8 +95,24 @@ ASGI_APPLICATION = 'config.asgi.application'
 
 # Database configuration
 if env('DATABASE_URL', default=''):
+    db_config = env.db('DATABASE_URL')
+    # Windows libpq workaround for Neon/CNAME DNS failures: resolve IPv4 via Python
+    # while keeping HOST intact for TLS SNI endpoint routing.
+    host = db_config.get('HOST')
+    if (
+        db_config.get('ENGINE') == 'django.db.backends.postgresql'
+        and host
+        and host not in ('localhost', '127.0.0.1', '::1')
+        and 'hostaddr' not in db_config.get('OPTIONS', {})
+    ):
+        try:
+            import socket
+            ipv4 = socket.getaddrinfo(host, int(db_config.get('PORT') or 5432), socket.AF_INET)[0][4][0]
+            db_config.setdefault('OPTIONS', {})['hostaddr'] = ipv4
+        except OSError:
+            pass
     DATABASES = {
-        'default': env.db('DATABASE_URL')
+        'default': db_config
     }
 else:
     DATABASES = {
@@ -189,3 +205,19 @@ SPECTACULAR_SETTINGS = {
     'SERVE_INCLUDE_SCHEMA': False,
     'COMPONENT_SPLIT_REQUEST': True,
 }
+
+# Email & Low-Stock Admin Alerts Configuration
+EMAIL_HOST = env('EMAIL_HOST', default='')
+EMAIL_PORT = env.int('EMAIL_PORT', default=587)
+EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=True)
+EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='alerts@mdparoma.com')
+EMAIL_BACKEND = env(
+    'EMAIL_BACKEND',
+    default='django.core.mail.backends.smtp.EmailBackend'
+    if EMAIL_HOST
+    else 'django.core.mail.backends.console.EmailBackend',
+)
+ADMIN_ALERT_EMAILS = env.list('ADMIN_ALERT_EMAILS', default=[])
+

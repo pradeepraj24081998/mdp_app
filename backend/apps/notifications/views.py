@@ -35,3 +35,19 @@ class NotificationViewSet(viewsets.ModelViewSet):
     def unread_count(self, request):
         count = self.get_queryset().filter(is_read=False).count()
         return success_response(data={'unread_count': count}, message="Unread count fetched.")
+
+    @action(detail=False, methods=['get'])
+    def alert_recipients(self, request):
+        from .services import NotificationService
+        emails = NotificationService.get_admin_alert_emails()
+        return success_response(data={'admin_emails': emails}, message="Admin alert emails fetched.")
+
+    @action(detail=False, methods=['post'])
+    def check_low_stock(self, request):
+        from .services import NotificationService
+        force = bool(request.data.get('force_email', False))
+        result = NotificationService.check_all_low_stock(force_email=force)
+        return success_response(
+            data=result,
+            message=f"Checked low stock. {result['alerts_triggered']} alert(s) triggered."
+        )

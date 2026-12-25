@@ -20,7 +20,7 @@ import {
 } from '@mui/material';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import NotificationsNoneOutlinedIcon from '@mui/icons-material/NotificationsNoneOutlined';
-import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined';
+import InstallMobileRoundedIcon from '@mui/icons-material/InstallMobileRounded';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
@@ -29,6 +29,7 @@ import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../api/client';
 import { NotificationItem } from '../../types';
+import { usePwaInstall } from '../common/PwaInstallPrompt';
 
 interface AppHeaderProps {
   onOpenSearch: () => void;
@@ -44,6 +45,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 }) => {
   const { user, roles, logout } = useAuth();
   const navigate = useNavigate();
+  const { canInstall, installApp } = usePwaInstall();
   const [userAnchor, setUserAnchor] = useState<null | HTMLElement>(null);
   const [notifAnchor, setNotifAnchor] = useState<null | HTMLElement>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -129,7 +131,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               py: 0.6,
               borderRadius: '8px',
               backgroundColor: '#FAFAF9',
-              width: { xs: 200, sm: 280, md: 340 },
+              width: { xs: 140, sm: 240, md: 300 },
               justifyContent: 'space-between',
               '&:hover': {
                 borderColor: '#D4D4D8',
@@ -137,7 +139,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               },
             }}
           >
-            <span>Search anything...</span>
+            <span>Search...</span>
             <Chip
               label="Ctrl K"
               size="small"
@@ -152,41 +154,29 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               }}
             />
           </Button>
-          {/* Active Factory Plant Pill */}
-          <Chip
-            size="small"
-            icon={<Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: '#16A34A', boxShadow: '0 0 6px #22C55E', mx: 0.5 }} />}
-            label="Plant 1 & 2: Active"
-            sx={{
-              display: { xs: 'none', md: 'inline-flex' },
-              bgcolor: '#F0FDF4',
-              color: '#166534',
-              fontWeight: 700,
-              fontSize: '0.72rem',
-              border: '1px solid #BBF7D0',
-              height: 26,
-            }}
-          />
         </Box>
 
-        {/* Right Section: Help, Notifications, User Profile */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          {/* Help Center */}
-          <Tooltip title="Help & Documentation">
-            <IconButton
+        {/* Right Section: Install, Notifications, User Profile */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          {canInstall && (
+            <Button
               size="small"
+              variant="contained"
+              startIcon={<InstallMobileRoundedIcon fontSize="small" />}
+              onClick={installApp}
               sx={{
-                color: '#71717A',
+                bgcolor: '#14532D',
+                textTransform: 'none',
+                fontWeight: 600,
+                fontSize: '0.78rem',
                 borderRadius: '8px',
-                width: 34,
-                height: 34,
-                border: '1px solid #E4E4E7',
-                '&:hover': { color: '#18181B', backgroundColor: '#FAFAF9' },
+                px: 1.4,
+                '&:hover': { bgcolor: '#166534' },
               }}
             >
-              <HelpOutlineOutlinedIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+              Install App
+            </Button>
+          )}
 
           {/* Notifications */}
           <Tooltip title="Notifications">

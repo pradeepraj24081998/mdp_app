@@ -29,6 +29,8 @@ import { PageHeader } from '../../components/common/PageHeader';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { LoadingState } from '../../components/common/LoadingState';
 import { EmptyState } from '../../components/common/EmptyState';
+import { ExportActions } from '../../components/common/ExportActions';
+import { exportToExcel, exportToPdf } from '../../utils/exportUtils';
 
 export const ProductionListPage: React.FC = () => {
   const navigate = useNavigate();
@@ -99,19 +101,40 @@ export const ProductionListPage: React.FC = () => {
     },
   });
 
+  const handleExport = (format: 'excel' | 'pdf') => {
+    const cols = [
+      { header: 'Order #', key: 'production_number' },
+      { header: 'Batch #', key: 'batch_number' },
+      { header: 'Product', key: 'product_name' },
+      { header: 'Unit', key: 'production_unit_name' },
+      { header: 'Planned Qty', key: 'planned_quantity' },
+      { header: 'Start Date', key: 'start_date' },
+      { header: 'Status', key: 'status' },
+    ];
+    if (format === 'excel') exportToExcel('Production_Orders', 'Production Orders', cols, orders);
+    else exportToPdf('Production_Orders', 'Production Orders', cols, orders);
+  };
+
   return (
     <Box>
       <PageHeader
-        title="Production & Manufacturing"
-        subtitle="Manage batch manufacturing runs, raw material issues, and finished goods quality checks"
+        title="Production"
         action={
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => setCreateOpen(true)}
-          >
-            Create Production Order
-          </Button>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+            <ExportActions
+              onExportExcel={() => handleExport('excel')}
+              onExportPdf={() => handleExport('pdf')}
+            />
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<AddIcon />}
+              onClick={() => setCreateOpen(true)}
+              sx={{ textTransform: 'none', fontWeight: 600 }}
+            >
+              New Batch
+            </Button>
+          </Box>
         }
       />
 

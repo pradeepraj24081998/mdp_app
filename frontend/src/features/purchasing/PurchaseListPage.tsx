@@ -37,6 +37,8 @@ import { PageHeader } from '../../components/common/PageHeader';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { LoadingState } from '../../components/common/LoadingState';
 import { EmptyState } from '../../components/common/EmptyState';
+import { ExportActions } from '../../components/common/ExportActions';
+import { exportToExcel, exportToPdf } from '../../utils/exportUtils';
 import { generatePurchasePdf } from '../../utils/generatePurchasePdf';
 
 export const PurchaseListPage: React.FC = () => {
@@ -101,19 +103,40 @@ export const PurchaseListPage: React.FC = () => {
   });
   const totalCount = data?.pagination?.total ? Math.min(data.pagination.total, purchases.length) : purchases.length;
 
+  const handleExportList = (format: 'excel' | 'pdf') => {
+    const cols = [
+      { header: 'PO Number', key: 'purchase_number' },
+      { header: 'Vendor', key: 'vendor_name' },
+      { header: 'Date', key: 'purchase_date' },
+      { header: 'Expected', key: 'expected_date' },
+      { header: 'Items', accessor: (p: any) => p.total_materials_count ?? p.items?.length ?? 0 },
+      { header: 'Total (Rs)', key: 'grand_total' },
+      { header: 'Status', key: 'status' },
+    ];
+    if (format === 'excel') exportToExcel('Purchase_Orders', 'Purchase Orders', cols, purchases);
+    else exportToPdf('Purchase_Orders', 'Purchase Orders', cols, purchases);
+  };
+
   return (
     <Box>
       <PageHeader
-        title="Purchase Orders"
-        subtitle="Manage vendor procurement, multi-tier authorizations, and purchase requisitions"
+        title="Purchases"
         action={
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => navigate('/purchases/new')}
-          >
-            Create Purchase Order
-          </Button>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+            <ExportActions
+              onExportExcel={() => handleExportList('excel')}
+              onExportPdf={() => handleExportList('pdf')}
+            />
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<AddIcon />}
+              onClick={() => navigate('/purchases/new')}
+              sx={{ textTransform: 'none', fontWeight: 600 }}
+            >
+              New Purchase
+            </Button>
+          </Box>
         }
       />
 

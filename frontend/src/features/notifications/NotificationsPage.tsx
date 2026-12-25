@@ -112,13 +112,38 @@ export const NotificationsPage: React.FC = () => {
     }
   };
 
+  const checkLowStockMutation = useMutation({
+    mutationFn: async () => apiClient.post('/notifications/check_low_stock/', { force_email: true }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications-list'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+
   return (
     <Box>
       <PageHeader
-        title="Notifications & System Alerts"
-        subtitle="Real-time broadcast events, procurement approvals, stock threshold warnings, and production completions"
+        title="Notifications"
         action={
-          <Box sx={{ display: 'flex', gap: 1 }}>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<WarningAmberOutlinedIcon />}
+              onClick={() => checkLowStockMutation.mutate()}
+              disabled={checkLowStockMutation.isPending}
+              sx={{
+                borderRadius: '8px',
+                fontWeight: 600,
+                textTransform: 'none',
+                borderColor: '#FCA5A5',
+                color: '#B91C1C',
+                bgcolor: '#FEF2F2',
+                '&:hover': { bgcolor: '#FEE2E2' },
+              }}
+            >
+              {checkLowStockMutation.isPending ? 'Checking...' : 'Check Low Stock & Email'}
+            </Button>
             <Button
               variant="outlined"
               size="small"
@@ -134,7 +159,7 @@ export const NotificationsPage: React.FC = () => {
                 '&:hover': { bgcolor: '#F8FAFC' },
               }}
             >
-              Send Test Notification
+              Test Alert
             </Button>
             {unreadCount > 0 && (
               <Button

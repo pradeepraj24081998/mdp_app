@@ -55,6 +55,8 @@ import { PageHeader } from '../../components/common/PageHeader';
 import { StatCard } from '../../components/common/StatCard';
 import { LoadingState } from '../../components/common/LoadingState';
 import { EmptyState } from '../../components/common/EmptyState';
+import { ExportActions } from '../../components/common/ExportActions';
+import { exportToExcel, exportToPdf } from '../../utils/exportUtils';
 
 export const InventoryPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -65,13 +67,13 @@ export const InventoryPage: React.FC = () => {
 
   // Old / Opening Stock Modal State
   const [openingOpen, setOpeningOpen] = useState(false);
-  const [openingItemType, setOpeningItemType] = useState<'MATERIAL' | 'PRODUCT'>('MATERIAL');
+  const [openingItemType, setOpeningItemType] = useState<'MATERIAL' | 'PRODUCT'>('PRODUCT');
   const [openingItem, setOpeningItem] = useState('');
   const [openingLocation, setOpeningLocation] = useState('');
   const [openingQty, setOpeningQty] = useState(0);
   const [openingRate, setOpeningRate] = useState(0);
   const [openingDate, setOpeningDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [openingReason, setOpeningReason] = useState('Opening stock migration from legacy register');
+  const [openingReason, setOpeningReason] = useState('Manual / old stock entry');
 
   // Adjustment Modal State
   const [adjustOpen, setAdjustOpen] = useState(false);
@@ -289,18 +291,50 @@ export const InventoryPage: React.FC = () => {
     return !term || name.includes(term) || code.includes(term);
   });
 
+  const handleExportStock = (format: 'excel' | 'pdf') => {
+    if (activeTab === 1) {
+      const cols = [
+        { header: 'Type', key: 'transaction_type' },
+        { header: 'Item', accessor: (t: StockTransaction) => t.product_name || t.material_name || '' },
+        { header: 'Qty', key: 'quantity' },
+        { header: 'Unit', key: 'unit_code' },
+        { header: 'Balance After', key: 'balance_after' },
+        { header: 'Notes', key: 'notes' },
+        { header: 'Date', accessor: (t: StockTransaction) => (t.created_at ? t.created_at.slice(0, 10) : '') },
+      ];
+      if (format === 'excel') exportToExcel('Stock_Ledger', 'Stock Ledger', cols, transactions);
+      else exportToPdf('Stock_Ledger', 'Stock Ledger', cols, transactions);
+    } else {
+      const cols = [
+        { header: 'Code', key: 'item_code' },
+        { header: 'Name', key: 'item_name' },
+        { header: 'Type', key: 'item_type' },
+        { header: 'Stock', key: 'usable_quantity' },
+        { header: 'Min Stock', key: 'minimum_stock' },
+        { header: 'Unit', key: 'unit_code' },
+        { header: 'Status', key: 'status' },
+      ];
+      if (format === 'excel') exportToExcel('Stock_Balance', 'Stock Balance', cols, filteredAllItems);
+      else exportToPdf('Stock_Balance', 'Stock Balance', cols, filteredAllItems);
+    }
+  };
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, width: '100%' }}>
       <PageHeader
-        title="Inventory & Stock Ledger"
-        subtitle="100% Real-time stock status, low-stock threshold radar, immutable ledger, and multi-location transfers"
+        title="Stock & Inventory"
         action={
-          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+            <ExportActions
+              onExportExcel={() => handleExportStock('excel')}
+              onExportPdf={() => handleExportStock('pdf')}
+            />
             <Button
               variant="contained"
               size="small"
               startIcon={<AddRoundedIcon />}
               onClick={() => {
+                setOpeningItemType('PRODUCT');
                 if (productionUnits.length > 0 && !openingLocation) {
                   setOpeningLocation(productionUnits[0].id);
                 }
@@ -311,11 +345,10 @@ export const InventoryPage: React.FC = () => {
                 color: '#FFFFFF',
                 textTransform: 'none',
                 fontWeight: 700,
-                boxShadow: '0 2px 8px rgba(2, 132, 199, 0.25)',
                 '&:hover': { bgcolor: '#0369A1' },
               }}
             >
-              Enter Old Stock (Opening)
+              Add Stock
             </Button>
             <Button
               variant="outlined"
@@ -330,7 +363,7 @@ export const InventoryPage: React.FC = () => {
                 '&:hover': { bgcolor: '#F8FAFC' },
               }}
             >
-              Transfer Stock
+              Transfer
             </Button>
             <Button
               variant="contained"
@@ -344,7 +377,7 @@ export const InventoryPage: React.FC = () => {
                 '&:hover': { bgcolor: '#0B3B1F' },
               }}
             >
-              Adjust Physical Stock
+              Adjust
             </Button>
           </Box>
         }

@@ -9,12 +9,6 @@ import {
   Button,
   MenuItem,
   IconButton,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   Paper,
   Divider,
 } from '@mui/material';
@@ -22,6 +16,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import AddIcon from '@mui/icons-material/Add';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { apiClient } from '../../api/client';
 import { PageHeader } from '../../components/common/PageHeader';
 import { Material, Vendor } from '../../types';
@@ -49,7 +44,7 @@ export const PurchaseCreatePage: React.FC = () => {
   const [notes, setNotes] = useState('');
 
   const [items, setItems] = useState<LineItemForm[]>([
-    { material: '', unit: '', quantity: 0, unit_price: 0, discount: 0, tax: 0 },
+    { material: '', unit: '', quantity: 1, unit_price: 0, discount: 0, tax: 0 },
   ]);
 
   const { data: vendors = [] } = useQuery<Vendor[]>({
@@ -96,7 +91,7 @@ export const PurchaseCreatePage: React.FC = () => {
     setItems(updated);
   };
 
-  const handleItemFieldChange = (idx: number, field: keyof LineItemForm, val: any) => {
+  const handleItemFieldChange = (idx: number, field: keyof LineItemForm, val: number) => {
     const updated = [...items];
     updated[idx] = {
       ...updated[idx],
@@ -105,10 +100,9 @@ export const PurchaseCreatePage: React.FC = () => {
     setItems(updated);
   };
 
-  // Subtotal & Grand total
   const subtotal = items.reduce((acc, it) => acc + (it.quantity * it.unit_price) - it.discount, 0);
   const totalTax = items.reduce((acc, it) => acc + Number(it.tax || 0), 0);
-  const grandTotal = subtotal + totalTax + Number(freight || 0);
+  const grandTotal = Math.max(0, subtotal + totalTax + Number(freight || 0));
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -153,285 +147,320 @@ export const PurchaseCreatePage: React.FC = () => {
       return;
     }
     if (items.some((i) => !i.material)) {
-      alert('Please select materials for all line items');
+      alert('Please select materials for all items');
       return;
     }
     if (items.some((i) => Number(i.quantity) <= 0)) {
-      alert('Please enter a quantity greater than 0 for all items');
+      alert('Quantity must be greater than 0');
       return;
     }
     if (items.some((i) => Number(i.unit_price) <= 0)) {
-      alert('Please enter an agreed unit price/rate greater than ₹0 for all items');
+      alert('Unit rate must be greater than ₹0');
       return;
     }
     createMutation.mutate();
   };
 
   return (
-    <Box>
+    <Box sx={{ width: '100%' }}>
       <PageHeader
-        title="Create Purchase Order"
-        subtitle="Issue new procurement requisition for raw & packaging materials"
-        breadcrumbs={[
-          { label: 'Purchase Orders', href: '/purchases' },
-          { label: 'New' },
-        ]}
+        title="New Purchase Order"
+        action={
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<ArrowBackIcon />}
+            onClick={() => navigate('/purchases')}
+            sx={{ textTransform: 'none', borderRadius: '8px' }}
+          >
+            Back
+          </Button>
+        }
       />
 
       <form onSubmit={handleSubmit}>
-        <Grid container spacing={3}>
-          {/* Main PO Info */}
-          <Grid size={{ xs: 12, lg: 8 }}>
-            <Card sx={{ mb: 3 }}>
-              <CardContent sx={{ p: 3 }}>
-                <Typography variant="h3" sx={{ fontSize: '1.05rem', fontWeight: 700, mb: 2.5 }}>
-                  General Information
-                </Typography>
-                <Grid container spacing={2}>
-                  <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
-                      select
-                      fullWidth
-                      size="small"
-                      label="Vendor / Supplier"
-                      required
-                      value={vendor}
-                      onChange={(e) => setVendor(e.target.value)}
-                    >
-                      {vendors.map((v) => (
-                        <MenuItem key={v.id} value={v.id}>
-                          {v.vendor_name} ({v.vendor_code})
-                        </MenuItem>
-                      ))}
-                    </TextField>
-                  </Grid>
-
-                  <Grid size={{ xs: 12, sm: 3 }}>
-                    <TextField
-                      fullWidth
-                      size="small"
-                      type="date"
-                      label="Purchase Date"
-                      slotProps={{ inputLabel: { shrink: true } }}
-                      InputLabelProps={{ shrink: true }}
-                      value={purchaseDate}
-                      onChange={(e) => setPurchaseDate(e.target.value)}
-                    />
-                  </Grid>
-
-                  <Grid size={{ xs: 12, sm: 3 }}>
-                    <TextField
-                      fullWidth
-                      size="small"
-                      type="date"
-                      label="Expected Delivery"
-                      slotProps={{ inputLabel: { shrink: true } }}
-                      InputLabelProps={{ shrink: true }}
-                      value={expectedDate}
-                      onChange={(e) => setExpectedDate(e.target.value)}
-                    />
-                  </Grid>
-
-                  <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
-                      fullWidth
-                      size="small"
-                      label="Payment Terms"
-                      value={paymentTerms}
-                      onChange={(e) => setPaymentTerms(e.target.value)}
-                    />
-                  </Grid>
-
-                  <Grid size={{ xs: 12 }}>
-                    <TextField
-                      fullWidth
-                      size="small"
-                      multiline
-                      rows={2}
-                      label="Procurement Notes & Instructions"
-                      placeholder="e.g. Delivery required in sealed HDPE drums..."
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                    />
-                  </Grid>
-                </Grid>
-              </CardContent>
-            </Card>
-
-            {/* Line Items Table */}
-            <Card>
-              <CardContent sx={{ p: 3 }}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                  <Typography variant="h3" sx={{ fontSize: '1.05rem', fontWeight: 700 }}>
-                    Order Items
-                  </Typography>
-                  <Button
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+          {/* Vendor & Terms */}
+          <Card sx={{ borderRadius: '12px', border: '1px solid #E2E8F0', boxShadow: 'none' }}>
+            <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 2, color: '#0F172A' }}>
+                Vendor & Terms
+              </Typography>
+              <Grid container spacing={2}>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <TextField
+                    select
+                    fullWidth
                     size="small"
-                    variant="outlined"
-                    startIcon={<AddIcon />}
-                    onClick={handleAddItem}
-                    disabled={!canAddMoreItems}
+                    label="Vendor / Supplier"
+                    required
+                    value={vendor}
+                    onChange={(e) => setVendor(e.target.value)}
                   >
-                    Add Item
-                  </Button>
-                </Box>
+                    {vendors.map((v) => (
+                      <MenuItem key={v.id} value={v.id}>
+                        {v.vendor_name} ({v.vendor_code})
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
 
-                <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid #E2E8F0' }}>
-                  <Table size="small">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell sx={{ minWidth: 200 }}>MATERIAL</TableCell>
-                        <TableCell sx={{ width: 120 }}>QUANTITY</TableCell>
-                        <TableCell sx={{ width: 130 }}>UNIT RATE (₹)</TableCell>
-                        <TableCell sx={{ width: 110 }}>DISCOUNT (₹)</TableCell>
-                        <TableCell sx={{ width: 110 }}>GST / TAX (₹)</TableCell>
-                        <TableCell align="right" sx={{ width: 130 }}>TOTAL (₹)</TableCell>
-                        <TableCell align="center" sx={{ width: 50 }}></TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {items.map((it, idx) => {
-                        const lineTotal = (it.quantity * it.unit_price) - it.discount + Number(it.tax || 0);
-                        return (
-                          <TableRow key={idx}>
-                            <TableCell>
-                              <TextField
-                                select
-                                fullWidth
-                                size="small"
-                                required
-                                value={it.material}
-                                onChange={(e) => handleMaterialChange(idx, e.target.value)}
-                              >
-                                {materials
-                                  .filter((m) => m.id === it.material || !items.some((other, i) => i !== idx && other.material === m.id))
-                                  .map((m) => (
-                                    <MenuItem key={m.id} value={m.id}>
-                                      {m.name} ({m.material_code})
-                                    </MenuItem>
-                                  ))}
-                              </TextField>
-                            </TableCell>
-                            <TableCell>
-                              <TextField
-                                type="number"
-                                size="small"
-                                inputProps={{ min: 0.01, step: 'any' }}
-                                value={it.quantity}
-                                onChange={(e) => handleItemFieldChange(idx, 'quantity', parseFloat(e.target.value) || 0)}
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <TextField
-                                type="number"
-                                size="small"
-                                inputProps={{ min: 0, step: 'any' }}
-                                value={it.unit_price}
-                                onChange={(e) => handleItemFieldChange(idx, 'unit_price', parseFloat(e.target.value) || 0)}
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <TextField
-                                type="number"
-                                size="small"
-                                inputProps={{ min: 0 }}
-                                value={it.discount}
-                                onChange={(e) => handleItemFieldChange(idx, 'discount', parseFloat(e.target.value) || 0)}
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <TextField
-                                type="number"
-                                size="small"
-                                inputProps={{ min: 0 }}
-                                value={it.tax}
-                                onChange={(e) => handleItemFieldChange(idx, 'tax', parseFloat(e.target.value) || 0)}
-                              />
-                            </TableCell>
-                            <TableCell align="right" sx={{ fontWeight: 700, color: '#0F172A' }}>
-                              ₹{lineTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                            </TableCell>
-                            <TableCell align="center">
-                              <IconButton
-                                size="small"
-                                onClick={() => handleRemoveItem(idx)}
-                                disabled={items.length <= 1 && !it.material}
-                                sx={{ color: items.length > 1 || it.material ? '#EF4444' : '#D4D4D8' }}
-                              >
-                                <DeleteOutlineIcon fontSize="small" />
-                              </IconButton>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              </CardContent>
-            </Card>
-          </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <TextField
+                    fullWidth
+                    size="small"
+                    label="Payment Terms"
+                    value={paymentTerms}
+                    onChange={(e) => setPaymentTerms(e.target.value)}
+                  />
+                </Grid>
 
-          {/* Right Summary Sidebar */}
-          <Grid size={{ xs: 12, lg: 4 }}>
-            <Card sx={{ position: 'sticky', top: 88 }}>
-              <CardContent sx={{ p: 3 }}>
-                <Typography variant="h3" sx={{ fontSize: '1.05rem', fontWeight: 700, mb: 2 }}>
-                  Financial Estimate
+                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                  <TextField
+                    fullWidth
+                    size="small"
+                    type="date"
+                    label="Purchase Date"
+                    slotProps={{ inputLabel: { shrink: true } }}
+                    value={purchaseDate}
+                    onChange={(e) => setPurchaseDate(e.target.value)}
+                  />
+                </Grid>
+
+                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                  <TextField
+                    fullWidth
+                    size="small"
+                    type="date"
+                    label="Expected Date"
+                    slotProps={{ inputLabel: { shrink: true } }}
+                    value={expectedDate}
+                    onChange={(e) => setExpectedDate(e.target.value)}
+                  />
+                </Grid>
+
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <TextField
+                    fullWidth
+                    size="small"
+                    label="Notes"
+                    placeholder="Optional purchase notes"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                  />
+                </Grid>
+              </Grid>
+            </CardContent>
+          </Card>
+
+          {/* Full-Width Responsive Order Items */}
+          <Card sx={{ borderRadius: '12px', border: '1px solid #E2E8F0', boxShadow: 'none' }}>
+            <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, gap: 1, flexWrap: 'wrap' }}>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#0F172A' }}>
+                  Order Items ({items.length})
                 </Typography>
-                <Divider sx={{ mb: 2 }} />
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<AddIcon />}
+                  onClick={handleAddItem}
+                  disabled={!canAddMoreItems}
+                  sx={{ textTransform: 'none', fontWeight: 600, borderRadius: '8px' }}
+                >
+                  Add Item
+                </Button>
+              </Box>
 
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <Typography variant="body2" sx={{ color: '#64748B' }}>Items Subtotal:</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>₹{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</Typography>
-                  </Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <Typography variant="body2" sx={{ color: '#64748B' }}>Cumulative Tax:</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>+₹{totalTax.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</Typography>
-                  </Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Typography variant="body2" sx={{ color: '#64748B' }}>Freight / Logistics:</Typography>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                {items.map((it, idx) => {
+                  const lineTotal = Math.max(0, (it.quantity * it.unit_price) - it.discount + Number(it.tax || 0));
+                  return (
+                    <Paper
+                      key={idx}
+                      elevation={0}
+                      sx={{
+                        p: { xs: 1.5, sm: 2 },
+                        borderRadius: '10px',
+                        border: '1px solid #E2E8F0',
+                        bgcolor: '#F8FAFC',
+                      }}
+                    >
+                      <Grid container spacing={1.5} alignItems="center">
+                        <Grid size={{ xs: 12, md: 4 }}>
+                          <TextField
+                            select
+                            fullWidth
+                            size="small"
+                            label={`Material #${idx + 1}`}
+                            required
+                            value={it.material}
+                            onChange={(e) => handleMaterialChange(idx, e.target.value)}
+                            sx={{ bgcolor: '#FFFFFF' }}
+                          >
+                            {materials
+                              .filter((m) => m.id === it.material || !items.some((other, i) => i !== idx && other.material === m.id))
+                              .map((m) => (
+                                <MenuItem key={m.id} value={m.id}>
+                                  {m.name} ({m.material_code})
+                                </MenuItem>
+                              ))}
+                          </TextField>
+                        </Grid>
+
+                        <Grid size={{ xs: 6, sm: 3, md: 1.5 }}>
+                          <TextField
+                            fullWidth
+                            type="number"
+                            size="small"
+                            label="Qty"
+                            slotProps={{ htmlInput: { min: 0.01, step: 'any' } }}
+                            value={it.quantity}
+                            onChange={(e) => handleItemFieldChange(idx, 'quantity', parseFloat(e.target.value) || 0)}
+                            sx={{ bgcolor: '#FFFFFF' }}
+                          />
+                        </Grid>
+
+                        <Grid size={{ xs: 6, sm: 3, md: 1.5 }}>
+                          <TextField
+                            fullWidth
+                            type="number"
+                            size="small"
+                            label="Rate (₹)"
+                            slotProps={{ htmlInput: { min: 0, step: 'any' } }}
+                            value={it.unit_price}
+                            onChange={(e) => handleItemFieldChange(idx, 'unit_price', parseFloat(e.target.value) || 0)}
+                            sx={{ bgcolor: '#FFFFFF' }}
+                          />
+                        </Grid>
+
+                        <Grid size={{ xs: 6, sm: 3, md: 1.5 }}>
+                          <TextField
+                            fullWidth
+                            type="number"
+                            size="small"
+                            label="Discount (₹)"
+                            slotProps={{ htmlInput: { min: 0, step: 'any' } }}
+                            value={it.discount}
+                            onChange={(e) => handleItemFieldChange(idx, 'discount', parseFloat(e.target.value) || 0)}
+                            sx={{ bgcolor: '#FFFFFF' }}
+                          />
+                        </Grid>
+
+                        <Grid size={{ xs: 6, sm: 3, md: 1.5 }}>
+                          <TextField
+                            fullWidth
+                            type="number"
+                            size="small"
+                            label="GST / Tax (₹)"
+                            slotProps={{ htmlInput: { min: 0, step: 'any' } }}
+                            value={it.tax}
+                            onChange={(e) => handleItemFieldChange(idx, 'tax', parseFloat(e.target.value) || 0)}
+                            sx={{ bgcolor: '#FFFFFF' }}
+                          />
+                        </Grid>
+
+                        <Grid size={{ xs: 10, md: 1.5 }}>
+                          <Box sx={{ textAlign: { xs: 'left', md: 'right' } }}>
+                            <Typography variant="caption" sx={{ color: '#64748B', display: 'block', lineHeight: 1 }}>
+                              Total
+                            </Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#0F172A', mt: 0.4 }}>
+                              ₹{lineTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                            </Typography>
+                          </Box>
+                        </Grid>
+
+                        <Grid size={{ xs: 2, md: 0.5 }} sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                          <IconButton
+                            size="small"
+                            onClick={() => handleRemoveItem(idx)}
+                            disabled={items.length <= 1 && !it.material}
+                            sx={{ color: items.length > 1 || it.material ? '#EF4444' : '#CBD5E1' }}
+                          >
+                            <DeleteOutlineIcon fontSize="small" />
+                          </IconButton>
+                        </Grid>
+                      </Grid>
+                    </Paper>
+                  );
+                })}
+              </Box>
+            </CardContent>
+          </Card>
+
+          {/* Summary & Submit Bar */}
+          <Card sx={{ borderRadius: '12px', border: '1px solid #E2E8F0', boxShadow: 'none' }}>
+            <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+              <Grid container spacing={2} alignItems="center">
+                <Grid size={{ xs: 12, md: 7 }}>
+                  <Box sx={{ display: 'flex', gap: { xs: 2, sm: 3 }, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <Box>
+                      <Typography variant="caption" sx={{ color: '#64748B', display: 'block' }}>
+                        Subtotal
+                      </Typography>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                        ₹{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </Typography>
+                    </Box>
+                    <Box>
+                      <Typography variant="caption" sx={{ color: '#64748B', display: 'block' }}>
+                        Tax
+                      </Typography>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                        +₹{totalTax.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </Typography>
+                    </Box>
                     <TextField
                       size="small"
                       type="number"
-                      sx={{ width: 110 }}
+                      label="Freight (₹)"
+                      sx={{ width: 130 }}
+                      slotProps={{ htmlInput: { min: 0, step: 'any' } }}
                       value={freight}
                       onChange={(e) => setFreight(parseFloat(e.target.value) || 0)}
                     />
+                    <Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', sm: 'block' } }} />
+                    <Box>
+                      <Typography variant="caption" sx={{ color: '#64748B', display: 'block' }}>
+                        Grand Total
+                      </Typography>
+                      <Typography variant="h5" sx={{ fontWeight: 800, color: '#14532D' }}>
+                        ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </Typography>
+                    </Box>
                   </Box>
-                  <Divider sx={{ my: 1 }} />
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#0F172A' }}>Grand Total:</Typography>
-                    <Typography variant="h3" sx={{ fontWeight: 800, color: '#2563EB', fontSize: '1.4rem' }}>
-                      ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 5 }}>
+                  <Box sx={{ display: 'flex', gap: 1.5, justifyContent: { xs: 'stretch', md: 'flex-end' } }}>
+                    <Button
+                      variant="outlined"
+                      onClick={() => navigate('/purchases')}
+                      sx={{ textTransform: 'none', fontWeight: 600, flex: { xs: 1, md: 'initial' }, px: 3 }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="contained"
+                      disabled={createMutation.isPending}
+                      sx={{
+                        bgcolor: '#14532D',
+                        textTransform: 'none',
+                        fontWeight: 700,
+                        flex: { xs: 1, md: 'initial' },
+                        px: 4,
+                        '&:hover': { bgcolor: '#166534' },
+                      }}
+                    >
+                      {createMutation.isPending ? 'Saving...' : 'Save Purchase Order'}
+                    </Button>
                   </Box>
-                </Box>
-
-                <Box sx={{ display: 'flex', gap: 1.5, mt: 3 }}>
-                  <Button
-                    variant="outlined"
-                    fullWidth
-                    onClick={() => navigate('/purchases')}
-                    sx={{ py: 1.2, fontWeight: 600, color: '#64748B', borderColor: '#CBD5E1', textTransform: 'none' }}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    variant="contained"
-                    fullWidth
-                    color="primary"
-                    disabled={createMutation.isPending}
-                    sx={{ py: 1.2, fontWeight: 700, textTransform: 'none' }}
-                  >
-                    {createMutation.isPending ? 'Saving Order...' : 'Save Purchase Order'}
-                  </Button>
-                </Box>
-              </CardContent>
-            </Card>
-          </Grid>
-        </Grid>
+                </Grid>
+              </Grid>
+            </CardContent>
+          </Card>
+        </Box>
       </form>
     </Box>
   );

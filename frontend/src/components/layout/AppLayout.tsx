@@ -4,6 +4,7 @@ import { Outlet } from 'react-router-dom';
 import { AppSidebar } from './AppSidebar';
 import { AppHeader } from './AppHeader';
 import { GlobalSearchModal } from '../common/GlobalSearchModal';
+import { PwaInstallPrompt } from '../common/PwaInstallPrompt';
 
 export const AppLayout: React.FC = () => {
   const [searchOpen, setSearchOpen] = useState(false);
@@ -72,6 +73,9 @@ export const AppLayout: React.FC = () => {
 
       {/* Ctrl + K Global Search Modal */}
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+
+      {/* PWA Install Notification */}
+      <PwaInstallPrompt />
     </Box>
   );
 };

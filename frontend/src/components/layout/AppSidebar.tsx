@@ -320,55 +320,28 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
       <Divider sx={{ borderColor: '#F4F4F5' }} />
 
-      {/* Footer / User status pill */}
-      <Box sx={{ p: 1.5 }}>
-        {collapsed && !isMobile ? (
-          <Tooltip title="Expand sidebar" placement="right">
-            <IconButton
-              size="small"
-              onClick={onToggleCollapse}
-              sx={{
-                width: '100%',
-                borderRadius: '6px',
-                color: '#71717A',
-                '&:hover': { backgroundColor: '#F4F4F5', color: '#18181B' },
-              }}
-            >
-              <ChevronRightRoundedIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        ) : (
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              px: 1.2,
-              py: 0.8,
-              borderRadius: '7px',
-              backgroundColor: '#FAFAF9',
-              border: '1px solid #E4E4E7',
-            }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Box
+      {/* Footer / Collapse toggle */}
+      {!isMobile && collapsed && (
+        <>
+          <Divider sx={{ borderColor: '#F4F4F5' }} />
+          <Box sx={{ p: 1 }}>
+            <Tooltip title="Expand sidebar" placement="right">
+              <IconButton
+                size="small"
+                onClick={onToggleCollapse}
                 sx={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: '50%',
-                  backgroundColor: '#15803D',
+                  width: '100%',
+                  borderRadius: '6px',
+                  color: '#71717A',
+                  '&:hover': { backgroundColor: '#F4F4F5', color: '#18181B' },
                 }}
-              />
-              <Typography variant="caption" sx={{ fontWeight: 600, color: '#3F3F46', fontSize: '0.72rem' }}>
-                Unit A & B Active
-              </Typography>
-            </Box>
-            <Typography variant="caption" sx={{ color: '#A1A1AA', fontSize: '0.68rem' }}>
-              v2.5
-            </Typography>
+              >
+                <ChevronRightRoundedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
           </Box>
-        )}
-      </Box>
+        </>
+      )}
     </Box>
   );
 

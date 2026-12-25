@@ -25,6 +25,8 @@ import { PageHeader } from '../../components/common/PageHeader';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { LoadingState } from '../../components/common/LoadingState';
 import { EmptyState } from '../../components/common/EmptyState';
+import { ExportActions } from '../../components/common/ExportActions';
+import { exportToExcel, exportToPdf } from '../../utils/exportUtils';
 import { PurchaseOrder, Employee } from '../../types';
 
 export const ShippingListPage: React.FC = () => {
@@ -90,19 +92,40 @@ export const ShippingListPage: React.FC = () => {
     },
   });
 
+  const handleExport = (format: 'excel' | 'pdf') => {
+    const cols = [
+      { header: 'Shipment #', key: 'shipment_number' },
+      { header: 'LR #', key: 'lr_number' },
+      { header: 'Transporter', key: 'transporter' },
+      { header: 'Vehicle #', key: 'vehicle_number' },
+      { header: 'Date', key: 'date' },
+      { header: 'Freight (Rs)', key: 'freight_charge' },
+      { header: 'Status', key: 'status' },
+    ];
+    if (format === 'excel') exportToExcel('Shipments', 'Shipments', cols, shipments);
+    else exportToPdf('Shipments', 'Shipments', cols, shipments);
+  };
+
   return (
     <Box>
       <PageHeader
-        title="Shipping & Inbound Logistics"
-        subtitle="Track carrier shipments, LR / consignment notes, and freight expenses"
+        title="Shipping"
         action={
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => setCreateOpen(true)}
-          >
-            Create Shipment Record
-          </Button>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+            <ExportActions
+              onExportExcel={() => handleExport('excel')}
+              onExportPdf={() => handleExport('pdf')}
+            />
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<AddIcon />}
+              onClick={() => setCreateOpen(true)}
+              sx={{ textTransform: 'none', fontWeight: 600 }}
+            >
+              New Shipment
+            </Button>
+          </Box>
         }
       />
 

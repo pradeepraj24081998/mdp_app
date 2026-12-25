@@ -180,40 +180,19 @@ export const PlanningCreatePage: React.FC = () => {
   return (
     <Box sx={{ width: '100%' }}>
       <PageHeader
-        title="Create Material Procurement Plan"
-        subtitle="Specify required manufacturing quantities without commercial pricing. Upon confirmation, items move directly to the Purchase list."
-        breadcrumbs={[
-          { label: 'Planning', href: '/planning' },
-          { label: 'New Material Plan' },
-        ]}
+        title="New Material Plan"
         action={
           <Button
             variant="outlined"
             size="small"
             startIcon={<ArrowBackIcon />}
             onClick={() => navigate('/planning')}
-            sx={{ borderRadius: '8px' }}
+            sx={{ borderRadius: '8px', textTransform: 'none' }}
           >
-            Back to Planning List
+            Back
           </Button>
         }
       />
-
-      {/* Non-Pricing Explanation Notice */}
-      <Alert
-        severity="info"
-        icon={<InfoOutlinedIcon fontSize="inherit" />}
-        sx={{
-          mb: 3,
-          borderRadius: '10px',
-          backgroundColor: '#F0F9FF',
-          border: '1px solid #BAE6FD',
-          color: '#0369A1',
-          fontSize: '0.86rem',
-        }}
-      >
-        <strong>Production Requisition Workflow:</strong> Material planning captures <strong>Materials, Required Quantities, and Target Units</strong>. Commercial pricing, vendor discounts, GST taxes, and freight terms are entered when this plan is confirmed and transferred to the <strong>Purchase Order</strong>.
-      </Alert>
 
       <Grid container spacing={3}>
         {/* Left Column: Requisition Header Meta */}
@@ -334,11 +313,8 @@ export const PlanningCreatePage: React.FC = () => {
             <CardContent sx={{ p: 3 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
                 <Box>
-                  <Typography variant="h6" sx={{ fontWeight: 700, color: '#18181B' }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#18181B' }}>
                     Planned Material Items
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#71717A' }}>
-                    Add raw materials, packaging materials, and quantities needed for manufacturing
                   </Typography>
                 </Box>
                 <Tooltip title={!canAddMoreItems ? 'All catalog materials have already been selected' : ''} arrow>
@@ -365,17 +341,17 @@ export const PlanningCreatePage: React.FC = () => {
                 </Tooltip>
               </Box>
 
-              <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid #E4E4E7', borderRadius: '10px', overflow: 'hidden' }}>
-                <Table size="small">
+              <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid #E4E4E7', borderRadius: '10px', overflowX: 'auto' }}>
+                <Table size="small" sx={{ minWidth: 560 }}>
                   <TableHead sx={{ backgroundColor: '#FAFAF9' }}>
                     <TableRow>
-                      <TableCell sx={{ fontWeight: 700, fontSize: '0.74rem', color: '#52525B', width: 48 }}>#</TableCell>
-                      <TableCell sx={{ fontWeight: 700, fontSize: '0.74rem', color: '#52525B' }}>MATERIAL NAME *</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.74rem', color: '#52525B', width: 170 }}>
+                      <TableCell sx={{ fontWeight: 700, fontSize: '0.74rem', color: '#52525B', width: 44 }}>#</TableCell>
+                      <TableCell sx={{ fontWeight: 700, fontSize: '0.74rem', color: '#52525B', minWidth: 240 }}>MATERIAL NAME *</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.74rem', color: '#52525B', width: 150, minWidth: 130 }}>
                         REQUIRED QTY *
                       </TableCell>
-                      <TableCell sx={{ fontWeight: 700, fontSize: '0.74rem', color: '#52525B', width: 120 }}>UNIT</TableCell>
-                      <TableCell align="center" sx={{ fontWeight: 700, fontSize: '0.74rem', color: '#52525B', width: 64 }}>ACTION</TableCell>
+                      <TableCell sx={{ fontWeight: 700, fontSize: '0.74rem', color: '#52525B', width: 96 }}>UNIT</TableCell>
+                      <TableCell align="center" sx={{ fontWeight: 700, fontSize: '0.74rem', color: '#52525B', width: 60 }}>ACTION</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>

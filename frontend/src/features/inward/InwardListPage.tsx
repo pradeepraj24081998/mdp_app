@@ -32,6 +32,8 @@ import { PageHeader } from '../../components/common/PageHeader';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { LoadingState } from '../../components/common/LoadingState';
 import { EmptyState } from '../../components/common/EmptyState';
+import { ExportActions } from '../../components/common/ExportActions';
+import { exportToExcel, exportToPdf } from '../../utils/exportUtils';
 
 interface FormErrors {
   selectedPO?: string;
@@ -224,19 +226,39 @@ export const InwardListPage: React.FC = () => {
 
   const selectedPOObj = poList.find((p) => p.id === selectedPO);
 
+  const handleExport = (format: 'excel' | 'pdf') => {
+    const cols = [
+      { header: 'Inward #', key: 'inward_number' },
+      { header: 'PO #', key: 'purchase_order_number' },
+      { header: 'Vendor', key: 'vendor_name' },
+      { header: 'Date', key: 'received_date' },
+      { header: 'Invoice #', key: 'invoice_number' },
+      { header: 'Status', key: 'status' },
+    ];
+    if (format === 'excel') exportToExcel('Inward_Receipts', 'Inward Receipts', cols, inwards);
+    else exportToPdf('Inward_Receipts', 'Inward Receipts', cols, inwards);
+  };
+
   return (
     <Box>
       <PageHeader
-        title="Gate Inward & Receiving"
-        subtitle="Record physical material delivery arrivals and perform quality inspection"
+        title="Inward & QC"
         action={
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={handleOpenModal}
-          >
-            Record Gate Inward
-          </Button>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+            <ExportActions
+              onExportExcel={() => handleExport('excel')}
+              onExportPdf={() => handleExport('pdf')}
+            />
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<AddIcon />}
+              onClick={handleOpenModal}
+              sx={{ textTransform: 'none', fontWeight: 600 }}
+            >
+              Record Inward
+            </Button>
+          </Box>
         }
       />
 

@@ -25,6 +25,8 @@ import { apiClient } from '../../api/client';
 import { PageHeader } from '../../components/common/PageHeader';
 import { LoadingState } from '../../components/common/LoadingState';
 import { EmptyState } from '../../components/common/EmptyState';
+import { ExportActions } from '../../components/common/ExportActions';
+import { exportToExcel, exportToPdf } from '../../utils/exportUtils';
 
 export const AuditLogsPage: React.FC = () => {
   const [moduleFilter, setModuleFilter] = useState('');
@@ -40,11 +42,29 @@ export const AuditLogsPage: React.FC = () => {
     },
   });
 
+  const handleExport = (format: 'excel' | 'pdf') => {
+    const cols = [
+      { header: 'Timestamp', key: 'created_at' },
+      { header: 'User', key: 'user_email' },
+      { header: 'Action', key: 'action' },
+      { header: 'Module', key: 'module' },
+      { header: 'Entity', key: 'entity_type' },
+      { header: 'IP', key: 'ip_address' },
+    ];
+    if (format === 'excel') exportToExcel('Audit_Logs', 'Audit Logs', cols, logs);
+    else exportToPdf('Audit_Logs', 'Audit Logs', cols, logs);
+  };
+
   return (
     <Box>
       <PageHeader
-        title="Compliance & Audit Trail"
-        subtitle="Immutable transaction history recording all data mutations, state transitions, and user actions"
+        title="Audit Logs"
+        action={
+          <ExportActions
+            onExportExcel={() => handleExport('excel')}
+            onExportPdf={() => handleExport('pdf')}
+          />
+        }
       />
 
       <Card>

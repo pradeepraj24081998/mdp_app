@@ -37,6 +37,8 @@ import { PageHeader } from '../../components/common/PageHeader';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { LoadingState } from '../../components/common/LoadingState';
 import { EmptyState } from '../../components/common/EmptyState';
+import { ExportActions } from '../../components/common/ExportActions';
+import { exportToExcel, exportToPdf } from '../../utils/exportUtils';
 
 export const SalesOrderListPage: React.FC = () => {
   const navigate = useNavigate();
@@ -116,30 +118,61 @@ export const SalesOrderListPage: React.FC = () => {
     }
   };
 
+  const handleExportSales = (format: 'excel' | 'pdf') => {
+    if (activeTab === 1) {
+      const cols = [
+        { header: 'Return #', key: 'return_number' },
+        { header: 'Customer', key: 'customer_name' },
+        { header: 'Product', key: 'product_name' },
+        { header: 'Qty', key: 'quantity' },
+        { header: 'Reason', key: 'reason' },
+        { header: 'Date', key: 'return_date' },
+        { header: 'Status', key: 'status' },
+      ];
+      if (format === 'excel') exportToExcel('Sales_Returns', 'Sales Returns', cols, returns);
+      else exportToPdf('Sales_Returns', 'Sales Returns', cols, returns);
+    } else {
+      const cols = [
+        { header: 'Order #', key: 'sales_order_number' },
+        { header: 'Customer', key: 'customer_name' },
+        { header: 'Order Date', key: 'order_date' },
+        { header: 'Total (Rs)', key: 'grand_total' },
+        { header: 'Paid (Rs)', key: 'paid_amount' },
+        { header: 'Stock Deducted', accessor: (o: any) => (o.is_stock_deducted ? 'Yes' : 'No') },
+        { header: 'Status', key: 'status' },
+      ];
+      if (format === 'excel') exportToExcel('Sales_Orders', 'Sales Orders', cols, orders);
+      else exportToPdf('Sales_Orders', 'Sales Orders', cols, orders);
+    }
+  };
+
   return (
     <Box>
       <PageHeader
-        title="Sales Orders & Distribution"
-        subtitle="Manage wholesale dealer orders, dispatches, payments, invoices, and product returns"
+        title="Sales"
         action={
-          <Box sx={{ display: 'flex', gap: 1.5 }}>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+            <ExportActions
+              onExportExcel={() => handleExportSales('excel')}
+              onExportPdf={() => handleExportSales('pdf')}
+            />
             <Button
               variant="outlined"
-              size="medium"
+              size="small"
               startIcon={<RefreshOutlinedIcon />}
               onClick={() => (activeTab === 0 ? refetchOrders() : refetchReturns())}
-              sx={{ borderColor: '#E2E8F0', color: '#475569' }}
+              sx={{ borderColor: '#E2E8F0', color: '#475569', textTransform: 'none' }}
             >
               Refresh
             </Button>
             <Button
               variant="contained"
-              size="medium"
+              size="small"
               startIcon={<AddIcon />}
               onClick={() => navigate('/sales/orders/new')}
-              sx={{ bgcolor: '#16A34A', '&:hover': { bgcolor: '#15803D' } }}
+              sx={{ bgcolor: '#16A34A', textTransform: 'none', fontWeight: 600, '&:hover': { bgcolor: '#15803D' } }}
             >
-              Create Sales Order
+              New Sale
             </Button>
           </Box>
         }

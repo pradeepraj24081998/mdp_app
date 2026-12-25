@@ -36,8 +36,10 @@ import { PageHeader } from '../../components/common/PageHeader';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { LoadingState } from '../../components/common/LoadingState';
 import { EmptyState } from '../../components/common/EmptyState';
-import { InvoicePrintModal } from '../../components/common/InvoicePrintModal';
+import { ExportActions } from '../../components/common/ExportActions';
 import { generateInvoicePdf } from '../../utils/generateInvoicePdf';
+import { generateQuotationPdf } from '../../utils/exportUtils';
+import { InvoicePrintModal } from '../../components/common/InvoicePrintModal';
 
 export const SalesOrderDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -144,21 +146,21 @@ export const SalesOrderDetailPage: React.FC = () => {
   return (
     <Box>
       <PageHeader
-        title={`Sales Order: ${order.sales_order_number}`}
-        subtitle={`Placed by ${order.customer_name} on ${order.order_date}`}
-        breadcrumbs={[
-          { label: 'Sales Orders', href: '/sales' },
-          { label: order.sales_order_number },
-        ]}
+        title={`Order ${order.sales_order_number}`}
         action={
-          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+            <ExportActions
+              onExportQuotation={() => generateQuotationPdf(order)}
+              onExportInvoice={() => generateInvoicePdf(order)}
+            />
             <Button
               variant="outlined"
               size="small"
               startIcon={<PrintOutlinedIcon />}
               onClick={() => window.print()}
+              sx={{ textTransform: 'none' }}
             >
-              Print Tax Invoice
+              Print
             </Button>
 
             {order.status === 'DRAFT' && (

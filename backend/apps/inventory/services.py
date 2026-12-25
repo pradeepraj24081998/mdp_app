@@ -96,6 +96,15 @@ class InventoryService:
             notes=notes,
             created_by=created_by
         )
+
+        # 4. Automatic low-stock app notification + admin email check on deductions
+        if from_location:
+            try:
+                from apps.notifications.services import NotificationService
+                NotificationService.check_and_alert_low_stock(material=material, product=product)
+            except Exception:
+                pass
+
         return tx
 
     @classmethod
@@ -290,6 +299,15 @@ class InventoryService:
             notes=f"Adjustment: {quantity_diff:+} ({reason})",
             created_by=created_by
         )
+
+        # Automatic low-stock app notification + admin email check on negative adjustments
+        if quantity_diff < Decimal('0.0000'):
+            try:
+                from apps.notifications.services import NotificationService
+                NotificationService.check_and_alert_low_stock(material=material, product=product)
+            except Exception:
+                pass
+
         return tx
 
     @classmethod
