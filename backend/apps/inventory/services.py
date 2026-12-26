@@ -195,10 +195,11 @@ class InventoryService:
     @classmethod
     def sell_product(
         cls, *, product, quantity: Decimal, unit, from_location,
-        reference_id: uuid.UUID, created_by, rate: Decimal = Decimal('0.00'), notes: str = ''
+        reference_id: uuid.UUID, created_by, rate: Decimal = Decimal('0.00'),
+        allow_negative: bool = False, notes: str = ''
     ) -> StockTransaction:
         """
-        Invoked when customer Sales Order is fulfilled and dispatched.
+        Invoked when customer Sales Order is booked or dispatched.
         """
         return cls._execute_movement(
             transaction_type='SALES_OUT',
@@ -210,6 +211,7 @@ class InventoryService:
             reference_type='SalesDispatch',
             reference_id=reference_id,
             created_by=created_by,
+            allow_negative=allow_negative,
             notes=notes
         )
 

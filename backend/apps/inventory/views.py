@@ -102,6 +102,19 @@ class StockBalanceViewSet(viewsets.ReadOnlyModelViewSet):
     def all_items(self, request):
         from apps.masters.models import Material, Product
 
+        # Collect per-location breakdown for every material and product
+        mat_locations = {}
+        prod_locations = {}
+        for sb in StockBalance.objects.select_related('location').all():
+            loc_name = sb.location.name if sb.location else 'Main Warehouse'
+            loc_id = str(sb.location.id) if sb.location else ''
+            qty = float(sb.usable_quantity or 0)
+            entry = {'location_id': loc_id, 'location_name': loc_name, 'quantity': qty}
+            if sb.material_id:
+                mat_locations.setdefault(sb.material_id, []).append(entry)
+            elif sb.product_id:
+                prod_locations.setdefault(sb.product_id, []).append(entry)
+
         mat_stocks = {
             s['material_id']: s
             for s in StockBalance.objects.filter(material__isnull=False).values('material_id').annotate(
@@ -127,6 +140,10 @@ class StockBalanceViewSet(viewsets.ReadOnlyModelViewSet):
             quarantined = float(st_info.get('quarantined') or 0)
             min_st = float(m.minimum_stock or 0)
             reorder = float(m.reorder_level or 0)
+            locs = mat_locations.get(m.id, [])
+            loc_summary = ', '.join(
+                f"{l['location_name']} ({l['quantity']:g})" for l in locs if l['quantity'] != 0
+            ) or (locs[0]['location_name'] if locs else 'Not Assigned')
 
             if min_st > 0 and usable <= min_st:
                 status = 'LOW_STOCK'
@@ -142,6 +159,7 @@ class StockBalanceViewSet(viewsets.ReadOnlyModelViewSet):
                 'item_name': m.name,
                 'category': m.get_material_type_display(),
                 'unit_code': m.unit.code if m.unit else '',
+                'unit_id': str(m.unit.id) if m.unit else '',
                 'usable_quantity': usable,
                 'reserved_quantity': reserved,
                 'quarantined_quantity': quarantined,
@@ -150,6 +168,8 @@ class StockBalanceViewSet(viewsets.ReadOnlyModelViewSet):
                 'cost_price': 0.0,
                 'valuation': 0.0,
                 'status': status,
+                'locations': locs,
+                'location_names': loc_summary,
             })
 
         for p in Product.objects.filter(is_deleted=False).select_related('unit'):
@@ -159,6 +179,10 @@ class StockBalanceViewSet(viewsets.ReadOnlyModelViewSet):
             quarantined = float(st_info.get('quarantined') or 0)
             min_st = float(p.minimum_stock or 0)
             cost = float(p.cost_price or 0)
+            locs = prod_locations.get(p.id, [])
+            loc_summary = ', '.join(
+                f"{l['location_name']} ({l['quantity']:g})" for l in locs if l['quantity'] != 0
+            ) or (locs[0]['location_name'] if locs else 'Not Assigned')
 
             if min_st > 0 and usable <= min_st:
                 status = 'LOW_STOCK'
@@ -174,6 +198,7 @@ class StockBalanceViewSet(viewsets.ReadOnlyModelViewSet):
                 'item_name': p.product_name,
                 'category': p.category or 'Finished Goods',
                 'unit_code': p.unit.code if p.unit else '',
+                'unit_id': str(p.unit.id) if p.unit else '',
                 'usable_quantity': usable,
                 'reserved_quantity': reserved,
                 'quarantined_quantity': quarantined,
@@ -182,6 +207,8 @@ class StockBalanceViewSet(viewsets.ReadOnlyModelViewSet):
                 'cost_price': cost,
                 'valuation': round(usable * cost, 2),
                 'status': status,
+                'locations': locs,
+                'location_names': loc_summary,
             })
 
         return success_response(data=items, message="All items inventory retrieved")

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Box,
   Card,
@@ -12,7 +12,6 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  Paper,
   Button,
   Chip,
   Dialog,
@@ -22,35 +21,33 @@ import {
   TextField,
   MenuItem,
   InputAdornment,
-  Tooltip,
   IconButton,
-  ToggleButtonGroup,
-  ToggleButton,
+  Tooltip,
+  Badge,
+  Grid,
+  Divider,
 } from '@mui/material';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import SearchIcon from '@mui/icons-material/Search';
-import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
-import TuneIcon from '@mui/icons-material/Tune';
-import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
-import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded';
-import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
-import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
-import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
-import CurrencyRupeeRoundedIcon from '@mui/icons-material/CurrencyRupeeRounded';
-import ClearOutlinedIcon from '@mui/icons-material/ClearOutlined';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import TuneIcon from '@mui/icons-material/Tune';
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
+import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
+import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded';
+import EmailOutlinedIcon from '@mui/icons-material/EmailOutlined';
+import ClearOutlinedIcon from '@mui/icons-material/ClearOutlined';
 import { apiClient } from '../../api/client';
-import {
-  StockBalance,
-  StockTransaction,
+import type {
+  InventoryCatalogItem,
   Material,
   Product,
   ProductionUnit,
-  Warehouse,
-  InventorySummary,
-  InventoryCatalogItem,
+  StockTransaction,
 } from '../../types';
-
 import { PageHeader } from '../../components/common/PageHeader';
 import { StatCard } from '../../components/common/StatCard';
 import { LoadingState } from '../../components/common/LoadingState';
@@ -58,50 +55,65 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { ExportActions } from '../../components/common/ExportActions';
 import { exportToExcel, exportToPdf } from '../../utils/exportUtils';
 
+interface OpeningStockEntry {
+  id: string;
+  opening_number: string;
+  material?: string | null;
+  material_name?: string | null;
+  product?: string | null;
+  product_name?: string | null;
+  unit: string;
+  unit_code?: string;
+  quantity: string | number;
+  rate: string | number;
+  value: string | number;
+  location?: string | null;
+  location_name?: string | null;
+  reason?: string;
+  date: string;
+  created_at: string;
+}
+
 export const InventoryPage: React.FC = () => {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState(0); // 0: Stock Balances, 1: Double-Entry Ledger
-  const [stockView, setStockView] = useState<'CATALOG' | 'LOTS'>('CATALOG');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK' | 'MATERIAL' | 'PRODUCT'>('ALL');
+  // 0: Stock, 1: Low Stock, 2: Old Stock, 3: History
+  const [activeTab, setActiveTab] = useState(0);
   const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'PRODUCT' | 'MATERIAL'>('ALL');
+  const [locationFilter, setLocationFilter] = useState('');
 
-  // Old / Opening Stock Modal State
-  const [openingOpen, setOpeningOpen] = useState(false);
-  const [openingItemType, setOpeningItemType] = useState<'MATERIAL' | 'PRODUCT'>('PRODUCT');
-  const [openingItem, setOpeningItem] = useState('');
-  const [openingLocation, setOpeningLocation] = useState('');
-  const [openingQty, setOpeningQty] = useState(0);
-  const [openingRate, setOpeningRate] = useState(0);
-  const [openingDate, setOpeningDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [openingReason, setOpeningReason] = useState('Manual / old stock entry');
+  // Add / Edit Old Stock Modal
+  const [oldStockModalOpen, setOldStockModalOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<OpeningStockEntry | null>(null);
+  const [entryType, setEntryType] = useState<'PRODUCT' | 'MATERIAL'>('PRODUCT');
+  const [entryItemId, setEntryItemId] = useState('');
+  const [entryLocationId, setEntryLocationId] = useState('');
+  const [entryQty, setEntryQty] = useState<number>(0);
+  const [entryRate, setEntryRate] = useState<number>(0);
+  const [entryDate, setEntryDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [entryReason, setEntryReason] = useState('Old stock entry');
 
-  // Adjustment Modal State
+  // View Old Stock Modal
+  const [viewingEntry, setViewingEntry] = useState<OpeningStockEntry | null>(null);
+
+  // Quick Adjust Modal
   const [adjustOpen, setAdjustOpen] = useState(false);
-  const [adjustMaterial, setAdjustMaterial] = useState('');
+  const [adjustItem, setAdjustItem] = useState<InventoryCatalogItem | null>(null);
   const [adjustLocation, setAdjustLocation] = useState('');
   const [systemQty, setSystemQty] = useState(0);
   const [physicalQty, setPhysicalQty] = useState(0);
   const [adjustReason, setAdjustReason] = useState('');
 
-  // Transfer Modal State
+  // Transfer Modal
   const [transferOpen, setTransferOpen] = useState(false);
-  const [transferMaterial, setTransferMaterial] = useState('');
+  const [transferItemType, setTransferItemType] = useState<'PRODUCT' | 'MATERIAL'>('PRODUCT');
+  const [transferItemId, setTransferItemId] = useState('');
   const [transferFrom, setTransferFrom] = useState('');
   const [transferTo, setTransferTo] = useState('');
   const [transferQty, setTransferQty] = useState(0);
 
-  // 1. Real-time Inventory KPI Summary
-  const { data: summary, isLoading: loadingSummary } = useQuery<InventorySummary>({
-    queryKey: ['inventory-summary'],
-    queryFn: async () => {
-      const res = await apiClient.get('/inventory/balances/summary/');
-      return res.data?.data ?? res.data ?? {};
-    },
-    refetchInterval: 15000,
-  });
-
-  // 2. All 24 Catalog Items Stock Health
-  const { data: allItems = [], isLoading: loadingAllItems } = useQuery<InventoryCatalogItem[]>({
+  // Queries
+  const { data: allItems = [], isLoading: loadingItems } = useQuery<InventoryCatalogItem[]>({
     queryKey: ['inventory-all-items'],
     queryFn: async () => {
       const res = await apiClient.get('/inventory/balances/all_items/');
@@ -110,50 +122,22 @@ export const InventoryPage: React.FC = () => {
     refetchInterval: 15000,
   });
 
-  // 3. Location & Batch Specific Stock Balances
-  const { data: balances = [], isLoading: loadingBalances } = useQuery<StockBalance[]>({
-    queryKey: ['stock-balances'],
+  const { data: oldStockEntries = [], isLoading: loadingOldStock } = useQuery<OpeningStockEntry[]>({
+    queryKey: ['opening-stock-list'],
     queryFn: async () => {
-      const res = await apiClient.get('/inventory/balances/');
+      const res = await apiClient.get('/inventory/opening-stock/');
       return Array.isArray(res.data?.data) ? res.data.data : res.data?.data?.results || [];
     },
   });
 
-  // 4. Double-Entry Stock Ledger
   const { data: transactions = [], isLoading: loadingTx } = useQuery<StockTransaction[]>({
     queryKey: ['stock-transactions'],
     queryFn: async () => {
       const res = await apiClient.get('/inventory/transactions/');
       return Array.isArray(res.data?.data) ? res.data.data : res.data?.data?.results || [];
     },
-    enabled: activeTab === 1,
+    enabled: activeTab === 3,
   });
-
-  // 5. Materials & Production Units for Modals
-  const { data: materials = [] } = useQuery<Material[]>({
-    queryKey: ['materials-list'],
-    queryFn: async () => {
-      const res = await apiClient.get('/materials/');
-      return Array.isArray(res.data?.data) ? res.data.data : res.data?.data?.results || [];
-    },
-  });
-
-  const { data: productionUnits = [] } = useQuery<ProductionUnit[]>({
-    queryKey: ['production-units'],
-    queryFn: async () => {
-      const res = await apiClient.get('/production-units/');
-      return Array.isArray(res.data?.data) ? res.data.data : res.data?.data?.results || [];
-    },
-  });
-
-  const { data: warehouses = [] } = useQuery<Warehouse[]>({
-    queryKey: ['warehouses-list'],
-    queryFn: async () => {
-      const res = await apiClient.get('/warehouses/');
-      return Array.isArray(res.data?.data) ? res.data.data : res.data?.data?.results || [];
-    },
-  });
-
 
   const { data: products = [] } = useQuery<Product[]>({
     queryKey: ['products-list'],
@@ -163,732 +147,715 @@ export const InventoryPage: React.FC = () => {
     },
   });
 
-  // Mutations
-  const openingStockMutation = useMutation({
-    mutationFn: async () => {
-      let unitId = '';
-      if (openingItemType === 'MATERIAL') {
-        const m = materials.find((mat) => mat.id === openingItem);
-        unitId = m?.unit || '';
-      } else {
-        const p = products.find((prod) => prod.id === openingItem);
-        unitId = p?.unit || '';
-      }
-
-      const res = await apiClient.post('/inventory/opening-stock/', {
-        material: openingItemType === 'MATERIAL' ? openingItem : null,
-        product: openingItemType === 'PRODUCT' ? openingItem : null,
-        unit: unitId,
-        location: openingLocation,
-        quantity: Number(openingQty),
-        rate: Number(openingRate),
-        date: openingDate || new Date().toISOString().split('T')[0],
-        reason: openingReason || 'Legacy inventory register migration',
-      });
-      return res.data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['inventory-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['inventory-all-items'] });
-      queryClient.invalidateQueries({ queryKey: ['stock-balances'] });
-      queryClient.invalidateQueries({ queryKey: ['stock-transactions'] });
-      setOpeningOpen(false);
-      setOpeningItem('');
-      setOpeningQty(0);
-      setOpeningRate(0);
-      setOpeningReason('Opening stock migration from legacy register');
+  const { data: materials = [] } = useQuery<Material[]>({
+    queryKey: ['materials-list'],
+    queryFn: async () => {
+      const res = await apiClient.get('/materials/');
+      return Array.isArray(res.data?.data) ? res.data.data : res.data?.data?.results || [];
     },
   });
+
+  const { data: locations = [] } = useQuery<ProductionUnit[]>({
+    queryKey: ['production-units'],
+    queryFn: async () => {
+      const res = await apiClient.get('/production-units/');
+      return Array.isArray(res.data?.data) ? res.data.data : res.data?.data?.results || [];
+    },
+  });
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: ['inventory-all-items'] });
+    queryClient.invalidateQueries({ queryKey: ['inventory-summary'] });
+    queryClient.invalidateQueries({ queryKey: ['opening-stock-list'] });
+    queryClient.invalidateQueries({ queryKey: ['stock-transactions'] });
+    queryClient.invalidateQueries({ queryKey: ['stock-balances'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard-metrics'] });
+  };
+
+  // Filtered Stock Items
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allItems.filter((it) => {
+      if (typeFilter !== 'ALL' && it.item_type !== typeFilter) return false;
+      if (locationFilter) {
+        const hasLoc = (it.locations || []).some(
+          (l) => l.location_id === locationFilter && l.quantity !== 0
+        );
+        if (!hasLoc) return false;
+      }
+      if (q) {
+        return (
+          it.item_name.toLowerCase().includes(q) ||
+          it.item_code.toLowerCase().includes(q) ||
+          (it.location_names || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [allItems, search, typeFilter, locationFilter]);
+
+  // Low Stock Items (sorted lowest stock first)
+  const lowStockItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allItems
+      .filter((it) => it.status === 'LOW_STOCK' || it.status === 'OUT_OF_STOCK')
+      .filter((it) => {
+        if (typeFilter !== 'ALL' && it.item_type !== typeFilter) return false;
+        if (locationFilter) {
+          const hasLoc = (it.locations || []).some((l) => l.location_id === locationFilter);
+          if (!hasLoc) return false;
+        }
+        if (q) {
+          return (
+            it.item_name.toLowerCase().includes(q) ||
+            it.item_code.toLowerCase().includes(q) ||
+            (it.location_names || '').toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => a.usable_quantity - b.usable_quantity);
+  }, [allItems, search, typeFilter, locationFilter]);
+
+  // Filtered Old Stock Entries
+  const filteredOldStock = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return oldStockEntries.filter((e) => {
+      if (typeFilter === 'PRODUCT' && !e.product) return false;
+      if (typeFilter === 'MATERIAL' && !e.material) return false;
+      if (locationFilter && e.location !== locationFilter) return false;
+      if (q) {
+        return (
+          (e.opening_number || '').toLowerCase().includes(q) ||
+          (e.product_name || '').toLowerCase().includes(q) ||
+          (e.material_name || '').toLowerCase().includes(q) ||
+          (e.location_name || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [oldStockEntries, search, typeFilter, locationFilter]);
+
+  const totalLowCount = useMemo(
+    () => allItems.filter((i) => i.status === 'LOW_STOCK' || i.status === 'OUT_OF_STOCK').length,
+    [allItems]
+  );
+  const inStockCount = useMemo(
+    () => allItems.filter((i) => i.status === 'IN_STOCK').length,
+    [allItems]
+  );
+
+  // Open Add Old Stock modal (optionally prefilled for an item)
+  const openAddOldStock = (item?: InventoryCatalogItem) => {
+    setEditingEntry(null);
+    if (item) {
+      setEntryType(item.item_type);
+      setEntryItemId(item.id);
+      setEntryRate(item.cost_price || 0);
+      setEntryLocationId(item.locations?.[0]?.location_id || locations[0]?.id || '');
+    } else {
+      setEntryType('PRODUCT');
+      setEntryItemId('');
+      setEntryRate(0);
+      setEntryLocationId(locations[0]?.id || '');
+    }
+    setEntryQty(0);
+    setEntryDate(new Date().toISOString().split('T')[0]);
+    setEntryReason('Old stock entry');
+    setOldStockModalOpen(true);
+  };
+
+  // Open Edit Old Stock modal
+  const openEditOldStock = (entry: OpeningStockEntry) => {
+    setEditingEntry(entry);
+    setEntryType(entry.product ? 'PRODUCT' : 'MATERIAL');
+    setEntryItemId(entry.product || entry.material || '');
+    setEntryLocationId(entry.location || locations[0]?.id || '');
+    setEntryQty(Number(entry.quantity || 0));
+    setEntryRate(Number(entry.rate || 0));
+    setEntryDate(entry.date || new Date().toISOString().split('T')[0]);
+    setEntryReason(entry.reason || '');
+    setOldStockModalOpen(true);
+  };
+
+  // Save Old Stock (Add or Edit)
+  const saveOldStockMutation = useMutation({
+    mutationFn: async () => {
+      const selectedUnit =
+        entryType === 'PRODUCT'
+          ? (products.find((p) => p.id === entryItemId) as any)?.unit
+          : (materials.find((m) => m.id === entryItemId) as any)?.unit;
+
+      if (editingEntry) {
+        return apiClient.patch(`/inventory/opening-stock/${editingEntry.id}/`, {
+          quantity: Number(entryQty),
+          rate: Number(entryRate),
+          location: entryLocationId || null,
+          date: entryDate,
+          reason: entryReason,
+        });
+      }
+      return apiClient.post('/inventory/opening-stock/', {
+        product: entryType === 'PRODUCT' ? entryItemId : null,
+        material: entryType === 'MATERIAL' ? entryItemId : null,
+        unit: selectedUnit,
+        quantity: Number(entryQty),
+        rate: Number(entryRate),
+        location: entryLocationId || null,
+        date: entryDate,
+        reason: entryReason,
+      });
+    },
+    onSuccess: () => {
+      invalidateAll();
+      setOldStockModalOpen(false);
+    },
+    onError: (err: any) => {
+      alert(err?.response?.data?.message || err?.message || 'Failed to save stock entry');
+    },
+  });
+
+  // Open Adjust Modal
+  const openAdjust = (item: InventoryCatalogItem) => {
+    setAdjustItem(item);
+    const defaultLoc = item.locations?.[0]?.location_id || locations[0]?.id || '';
+    const locQty = item.locations?.find((l) => l.location_id === defaultLoc)?.quantity ?? item.usable_quantity;
+    setAdjustLocation(defaultLoc);
+    setSystemQty(locQty);
+    setPhysicalQty(locQty);
+    setAdjustReason('');
+    setAdjustOpen(true);
+  };
+
   const adjustMutation = useMutation({
     mutationFn: async () => {
-      const mat = materials.find((m) => m.id === adjustMaterial);
-      const res = await apiClient.post('/inventory/adjustments/', {
-        material: adjustMaterial,
-        unit: mat?.unit,
+      if (!adjustItem) return;
+      return apiClient.post('/inventory/adjustments/', {
+        product: adjustItem.item_type === 'PRODUCT' ? adjustItem.id : null,
+        material: adjustItem.item_type === 'MATERIAL' ? adjustItem.id : null,
+        unit: adjustItem.unit_id,
         location: adjustLocation,
         system_quantity: Number(systemQty),
         physical_quantity: Number(physicalQty),
         reason_type: 'PHYSICAL_COUNT',
-        reason: adjustReason || 'Physical inventory reconciliation',
+        reason: adjustReason || 'Manual adjustment',
       });
-      return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['inventory-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['inventory-all-items'] });
-      queryClient.invalidateQueries({ queryKey: ['stock-balances'] });
-      queryClient.invalidateQueries({ queryKey: ['stock-transactions'] });
+      invalidateAll();
       setAdjustOpen(false);
-      setAdjustMaterial('');
-      setAdjustLocation('');
-      setSystemQty(0);
-      setPhysicalQty(0);
-      setAdjustReason('');
+    },
+    onError: (err: any) => {
+      alert(err?.response?.data?.message || err?.message || 'Adjustment failed');
     },
   });
 
   const transferMutation = useMutation({
     mutationFn: async () => {
-      const mat = materials.find((m) => m.id === transferMaterial);
-      const res = await apiClient.post('/inventory/transfers/', {
-        material: transferMaterial,
-        unit: mat?.unit,
+      const unitId =
+        transferItemType === 'PRODUCT'
+          ? (products.find((p) => p.id === transferItemId) as any)?.unit
+          : (materials.find((m) => m.id === transferItemId) as any)?.unit;
+      return apiClient.post('/inventory/transfers/', {
+        product: transferItemType === 'PRODUCT' ? transferItemId : null,
+        material: transferItemType === 'MATERIAL' ? transferItemId : null,
+        unit: unitId,
+        quantity: Number(transferQty),
         from_location: transferFrom,
         to_location: transferTo,
-        quantity: Number(transferQty),
-        notes: 'Inter-facility inventory transfer',
+        notes: 'Warehouse transfer',
       });
-      return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['inventory-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['inventory-all-items'] });
-      queryClient.invalidateQueries({ queryKey: ['stock-balances'] });
-      queryClient.invalidateQueries({ queryKey: ['stock-transactions'] });
+      invalidateAll();
       setTransferOpen(false);
-      setTransferMaterial('');
-      setTransferFrom('');
-      setTransferTo('');
-      setTransferQty(0);
+    },
+    onError: (err: any) => {
+      alert(err?.response?.data?.message || err?.message || 'Transfer failed');
     },
   });
 
-  // Handle quick adjustment button click
-  const handleOpenAdjustForItem = (item: InventoryCatalogItem) => {
-    setAdjustMaterial(item.id);
-    setSystemQty(item.usable_quantity);
-    setPhysicalQty(item.usable_quantity);
-    if (productionUnits.length > 0) {
-      setAdjustLocation(productionUnits[0].id);
-    }
-    setAdjustOpen(true);
-  };
-
-  // Filter Catalog Items
-  const filteredCatalogItems = allItems.filter((item) => {
-    const term = search.toLowerCase();
-    const matchesSearch =
-      !term ||
-      item.item_code.toLowerCase().includes(term) ||
-      item.item_name.toLowerCase().includes(term) ||
-      item.category.toLowerCase().includes(term);
-
-    if (!matchesSearch) return false;
-
-    if (statusFilter === 'IN_STOCK') return item.status === 'IN_STOCK';
-    if (statusFilter === 'LOW_STOCK') return item.status === 'LOW_STOCK';
-    if (statusFilter === 'OUT_OF_STOCK') return item.status === 'OUT_OF_STOCK';
-    if (statusFilter === 'MATERIAL') return item.item_type === 'MATERIAL';
-    if (statusFilter === 'PRODUCT') return item.item_type === 'PRODUCT';
-    return true;
+  const emailAlertMutation = useMutation({
+    mutationFn: async () => apiClient.post('/notifications/check_low_stock/', { force_email: true }),
+    onSuccess: (res) => {
+      const count = res.data?.data?.alerts_triggered ?? 0;
+      alert(`Low stock check complete. ${count} alert(s) sent to admin emails & app notifications.`);
+      queryClient.invalidateQueries({ queryKey: ['notifications-list'] });
+    },
   });
 
-  // Filter Specific Lot Balances
-  const filteredBalances = balances.filter((b) => {
-    const term = search.toLowerCase();
-    const name = (b.material_name || b.product_name || '').toLowerCase();
-    const code = (b.material_code || b.product_code || '').toLowerCase();
-    return !term || name.includes(term) || code.includes(term);
-  });
-
-  const handleExportStock = (format: 'excel' | 'pdf') => {
-    if (activeTab === 1) {
+  const handleExport = (format: 'excel' | 'pdf') => {
+    if (activeTab === 0 || activeTab === 1) {
+      const rows = activeTab === 0 ? filteredItems : lowStockItems;
+      const title = activeTab === 0 ? 'Stock Balance' : 'Low Stock Report';
       const cols = [
+        { header: 'Code', key: 'item_code' },
+        { header: 'Item', key: 'item_name' },
+        { header: 'Type', key: 'item_type' },
+        { header: 'Warehouse', key: 'location_names' },
+        { header: 'Stock', key: 'usable_quantity' },
+        { header: 'Min', key: 'minimum_stock' },
+        { header: 'Unit', key: 'unit_code' },
+        { header: 'Status', key: 'status' },
+      ];
+      if (format === 'excel') exportToExcel(title.replace(/\s+/g, '_'), title, cols, rows);
+      else exportToPdf(title.replace(/\s+/g, '_'), title, cols, rows);
+    } else if (activeTab === 2) {
+      const cols = [
+        { header: 'Entry #', key: 'opening_number' },
+        { header: 'Item', accessor: (e: OpeningStockEntry) => e.product_name || e.material_name || '' },
+        { header: 'Warehouse', key: 'location_name' },
+        { header: 'Qty', key: 'quantity' },
+        { header: 'Unit', key: 'unit_code' },
+        { header: 'Rate', key: 'rate' },
+        { header: 'Date', key: 'date' },
+      ];
+      if (format === 'excel') exportToExcel('Old_Stock', 'Old Stock Entries', cols, filteredOldStock);
+      else exportToPdf('Old_Stock', 'Old Stock Entries', cols, filteredOldStock);
+    } else {
+      const cols = [
+        { header: 'Date', accessor: (t: StockTransaction) => (t.created_at || '').slice(0, 10) },
         { header: 'Type', key: 'transaction_type' },
         { header: 'Item', accessor: (t: StockTransaction) => t.product_name || t.material_name || '' },
         { header: 'Qty', key: 'quantity' },
         { header: 'Unit', key: 'unit_code' },
-        { header: 'Balance After', key: 'balance_after' },
+        { header: 'Balance', key: 'balance_after' },
         { header: 'Notes', key: 'notes' },
-        { header: 'Date', accessor: (t: StockTransaction) => (t.created_at ? t.created_at.slice(0, 10) : '') },
       ];
-      if (format === 'excel') exportToExcel('Stock_Ledger', 'Stock Ledger', cols, transactions);
-      else exportToPdf('Stock_Ledger', 'Stock Ledger', cols, transactions);
-    } else {
-      const cols = [
-        { header: 'Code', key: 'item_code' },
-        { header: 'Name', key: 'item_name' },
-        { header: 'Type', key: 'item_type' },
-        { header: 'Stock', key: 'usable_quantity' },
-        { header: 'Min Stock', key: 'minimum_stock' },
-        { header: 'Unit', key: 'unit_code' },
-        { header: 'Status', key: 'status' },
-      ];
-      if (format === 'excel') exportToExcel('Stock_Balance', 'Stock Balance', cols, filteredAllItems);
-      else exportToPdf('Stock_Balance', 'Stock Balance', cols, filteredAllItems);
+      if (format === 'excel') exportToExcel('Stock_History', 'Stock History', cols, transactions);
+      else exportToPdf('Stock_History', 'Stock History', cols, transactions);
     }
   };
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, width: '100%' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%' }}>
       <PageHeader
-        title="Stock & Inventory"
+        title="Inventory"
         action={
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
             <ExportActions
-              onExportExcel={() => handleExportStock('excel')}
-              onExportPdf={() => handleExportStock('pdf')}
+              onExportExcel={() => handleExport('excel')}
+              onExportPdf={() => handleExport('pdf')}
             />
             <Button
-              variant="contained"
               size="small"
-              startIcon={<AddRoundedIcon />}
-              onClick={() => {
-                setOpeningItemType('PRODUCT');
-                if (productionUnits.length > 0 && !openingLocation) {
-                  setOpeningLocation(productionUnits[0].id);
-                }
-                setOpeningOpen(true);
-              }}
-              sx={{
-                bgcolor: '#0284C7',
-                color: '#FFFFFF',
-                textTransform: 'none',
-                fontWeight: 700,
-                '&:hover': { bgcolor: '#0369A1' },
-              }}
-            >
-              Add Stock
-            </Button>
-            <Button
               variant="outlined"
-              size="small"
               startIcon={<SwapHorizIcon />}
-              onClick={() => setTransferOpen(true)}
-              sx={{
-                borderColor: '#CBD5E1',
-                color: '#334155',
-                textTransform: 'none',
-                fontWeight: 600,
-                '&:hover': { bgcolor: '#F8FAFC' },
+              onClick={() => {
+                setTransferItemId('');
+                setTransferFrom(locations[0]?.id || '');
+                setTransferTo(locations[1]?.id || locations[0]?.id || '');
+                setTransferQty(0);
+                setTransferOpen(true);
               }}
+              sx={{ textTransform: 'none', fontWeight: 600 }}
             >
               Transfer
             </Button>
             <Button
-              variant="contained"
               size="small"
-              startIcon={<TuneIcon />}
-              onClick={() => setAdjustOpen(true)}
-              sx={{
-                bgcolor: '#14532D',
-                textTransform: 'none',
-                fontWeight: 600,
-                '&:hover': { bgcolor: '#0B3B1F' },
-              }}
+              variant="contained"
+              startIcon={<AddRoundedIcon />}
+              onClick={() => openAddOldStock()}
+              sx={{ bgcolor: '#14532D', textTransform: 'none', fontWeight: 700, '&:hover': { bgcolor: '#166534' } }}
             >
-              Adjust
+              Add Old Stock
             </Button>
           </Box>
         }
       />
 
-      {/* 4 REAL INVENTORY KPI STAT CARDS */}
+      {/* 3 Simple Summary Cards */}
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' },
-          gap: 2,
+          gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
+          gap: 1.5,
         }}
       >
-        {/* 1. Total Catalog SKUs */}
         <StatCard
-          title="Catalog SKUs In Stock"
-          value={`${summary?.in_stock_items ?? 0} / ${summary?.total_catalog_items ?? 24}`}
-          subtitle={`${summary?.total_materials ?? 20} Materials | ${summary?.total_products ?? 4} Finished Goods`}
-          trend={{
-            value: Number(summary?.out_of_stock_items ?? 0) > 0 ? `${summary?.out_of_stock_items} Out of Stock` : 'All Stocked',
-            isPositive: Number(summary?.out_of_stock_items ?? 0) === 0,
-          }}
+          title="In Stock"
+          value={inStockCount}
+          icon={<CheckCircleOutlineRoundedIcon fontSize="small" />}
+          iconColor="#16A34A"
+          iconBg="#F0FDF4"
+          onClick={() => setActiveTab(0)}
+        />
+        <StatCard
+          title="Low Stock"
+          value={totalLowCount}
+          icon={<WarningAmberOutlinedIcon fontSize="small" />}
+          iconColor={totalLowCount > 0 ? '#DC2626' : '#059669'}
+          iconBg={totalLowCount > 0 ? '#FEF2F2' : '#ECFDF5'}
+          onClick={() => setActiveTab(1)}
+        />
+        <StatCard
+          title="Old Stock Entries"
+          value={oldStockEntries.length}
           icon={<Inventory2OutlinedIcon fontSize="small" />}
           iconColor="#2563EB"
           iconBg="#EFF6FF"
-          borderColor="#BFDBFE"
-        />
-
-        {/* 2. Total Usable Stock Units */}
-        <StatCard
-          title="Available Usable Units"
-          value={`${Number(summary?.total_usable_units ?? 0).toLocaleString()} Units`}
-          subtitle={`Across ${summary?.active_lots ?? 0} active warehouse lots`}
-          trend={{
-            value: Number(summary?.total_usable_units ?? 0) > 0 ? 'Stock Available' : 'Zero Inventory',
-            isPositive: Number(summary?.total_usable_units ?? 0) > 0,
-          }}
-          icon={<LayersOutlinedIcon fontSize="small" />}
-          iconColor="#059669"
-          iconBg="#ECFDF5"
-          borderColor="#A7F3D0"
-        />
-
-        {/* 3. Low Stock Alert Radar */}
-        <StatCard
-          title="Low Stock Radar"
-          value={`${summary?.low_stock_items ?? 0} SKUs Below Min`}
-          subtitle="At or below minimum reorder threshold"
-          trend={{
-            value: Number(summary?.low_stock_items ?? 0) > 0 ? 'Reorder Needed' : 'Healthy Inventory',
-            isPositive: Number(summary?.low_stock_items ?? 0) === 0,
-          }}
-          icon={<WarningAmberOutlinedIcon fontSize="small" />}
-          iconColor="#DC2626"
-          iconBg="#FEF2F2"
-          borderColor="#FECACA"
-          onClick={() => {
-            setActiveTab(0);
-            setStockView('CATALOG');
-            setStatusFilter('LOW_STOCK');
-          }}
-        />
-
-        {/* 4. Real Stock Asset Valuation */}
-        <StatCard
-          title="Real Stock Valuation"
-          value={`₹${Number(summary?.total_valuation ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`}
-          subtitle="Calculated at actual weighted cost price"
-          trend={{
-            value: 'Real Ledger Asset',
-            isPositive: true,
-          }}
-          icon={<CurrencyRupeeRoundedIcon fontSize="small" />}
-          iconColor="#7C3AED"
-          iconBg="#F5F3FF"
-          borderColor="#DDD6FE"
+          onClick={() => setActiveTab(2)}
         />
       </Box>
 
-      {/* MAIN INVENTORY CARD */}
-      <Card elevation={0} sx={{ border: '1px solid #E2E8F0', borderRadius: '12px', bgcolor: '#FFFFFF' }}>
-        <CardContent sx={{ p: 2.5 }}>
-          {/* TABS: STOCK BALANCES VS DOUBLE-ENTRY LEDGER */}
-          <Box sx={{ borderBottom: '1px solid #E2E8F0', mb: 2.5 }}>
-            <Tabs value={activeTab} onChange={(_, val) => setActiveTab(val)}>
-              <Tab label="Live Stock Inventory" sx={{ fontWeight: 700, fontSize: '0.86rem' }} />
-              <Tab label="Immutable Double-Entry Ledger" sx={{ fontWeight: 700, fontSize: '0.86rem' }} />
-            </Tabs>
-          </Box>
-
-          {activeTab === 0 ? (
-            <>
-              {/* CONTROLS HEADER: Search + Status Filter Pills + View Switcher */}
-              <Box
-                sx={{
-                  display: 'flex',
-                  flexDirection: { xs: 'column', md: 'row' },
-                  alignItems: { xs: 'stretch', md: 'center' },
-                  justifyContent: 'space-between',
-                  gap: 2,
-                  mb: 2.5,
-                }}
-              >
-                {/* Search Bar */}
-                <TextField
-                  size="small"
-                  placeholder="Search SKU code, name, category..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  sx={{ width: { xs: '100%', md: 320 } }}
-                  slotProps={{
-                    input: {
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <SearchIcon sx={{ color: '#94A3B8', fontSize: 20 }} />
-                        </InputAdornment>
-                      ),
-                      endAdornment: search ? (
-                        <InputAdornment position="end">
-                          <IconButton size="small" onClick={() => setSearch('')}>
-                            <ClearOutlinedIcon fontSize="small" />
-                          </IconButton>
-                        </InputAdornment>
-                      ) : null,
-                    },
-                  }}
-                />
-
-                {/* View Toggle: All Catalog vs Specific Warehouse Lots */}
-                <ToggleButtonGroup
-                  size="small"
-                  value={stockView}
-                  exclusive
-                  onChange={(_, val) => val && setStockView(val)}
-                  sx={{ bgcolor: '#F8FAFC' }}
-                >
-                  <ToggleButton value="CATALOG" sx={{ textTransform: 'none', fontWeight: 600, px: 2, fontSize: '0.8rem' }}>
-                    All Catalog Items ({allItems.length})
-                  </ToggleButton>
-                  <ToggleButton value="LOTS" sx={{ textTransform: 'none', fontWeight: 600, px: 2, fontSize: '0.8rem' }}>
-                    Warehouse Lots ({balances.length})
-                  </ToggleButton>
-                </ToggleButtonGroup>
-              </Box>
-
-              {/* FILTER PILLS */}
-              {stockView === 'CATALOG' && (
-                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2.5 }}>
-                  <Chip
-                    label={`All Items (${allItems.length})`}
-                    size="small"
-                    onClick={() => setStatusFilter('ALL')}
-                    variant={statusFilter === 'ALL' ? 'filled' : 'outlined'}
-                    sx={{
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      bgcolor: statusFilter === 'ALL' ? '#0F172A' : 'transparent',
-                      color: statusFilter === 'ALL' ? '#FFFFFF' : '#475569',
-                    }}
-                  />
-                  <Chip
-                    icon={<CheckCircleOutlineRoundedIcon sx={{ fontSize: 15 }} />}
-                    label={`In Stock (${summary?.in_stock_items ?? 0})`}
-                    size="small"
-                    onClick={() => setStatusFilter('IN_STOCK')}
-                    variant={statusFilter === 'IN_STOCK' ? 'filled' : 'outlined'}
-                    sx={{
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      bgcolor: statusFilter === 'IN_STOCK' ? '#16A34A' : 'transparent',
-                      color: statusFilter === 'IN_STOCK' ? '#FFFFFF' : '#166534',
-                      borderColor: '#BBF7D0',
-                    }}
-                  />
-                  <Chip
-                    icon={<WarningAmberOutlinedIcon sx={{ fontSize: 15 }} />}
-                    label={`Low Stock Alert (${summary?.low_stock_items ?? 0})`}
-                    size="small"
-                    onClick={() => setStatusFilter('LOW_STOCK')}
-                    variant={statusFilter === 'LOW_STOCK' ? 'filled' : 'outlined'}
-                    sx={{
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      bgcolor: statusFilter === 'LOW_STOCK' ? '#DC2626' : 'transparent',
-                      color: statusFilter === 'LOW_STOCK' ? '#FFFFFF' : '#991B1B',
-                      borderColor: '#FECACA',
-                    }}
-                  />
-                  <Chip
-                    label={`Out of Stock (${summary?.out_of_stock_items ?? 0})`}
-                    size="small"
-                    onClick={() => setStatusFilter('OUT_OF_STOCK')}
-                    variant={statusFilter === 'OUT_OF_STOCK' ? 'filled' : 'outlined'}
-                    sx={{
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      bgcolor: statusFilter === 'OUT_OF_STOCK' ? '#64748B' : 'transparent',
-                      color: statusFilter === 'OUT_OF_STOCK' ? '#FFFFFF' : '#475569',
-                      borderColor: '#CBD5E1',
-                    }}
-                  />
-                  <Chip
-                    label={`Raw Materials (${summary?.total_materials ?? 20})`}
-                    size="small"
-                    onClick={() => setStatusFilter('MATERIAL')}
-                    variant={statusFilter === 'MATERIAL' ? 'filled' : 'outlined'}
-                    sx={{
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      bgcolor: statusFilter === 'MATERIAL' ? '#2563EB' : 'transparent',
-                      color: statusFilter === 'MATERIAL' ? '#FFFFFF' : '#1E40AF',
-                      borderColor: '#BFDBFE',
-                    }}
-                  />
-                  <Chip
-                    label={`Finished Products (${summary?.total_products ?? 4})`}
-                    size="small"
-                    onClick={() => setStatusFilter('PRODUCT')}
-                    variant={statusFilter === 'PRODUCT' ? 'filled' : 'outlined'}
-                    sx={{
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      bgcolor: statusFilter === 'PRODUCT' ? '#7C3AED' : 'transparent',
-                      color: statusFilter === 'PRODUCT' ? '#FFFFFF' : '#5B21B6',
-                      borderColor: '#DDD6FE',
-                    }}
-                  />
+      {/* Main Card with Simple 4 Tabs */}
+      <Card sx={{ borderRadius: '12px', border: '1px solid #E2E8F0', boxShadow: 'none' }}>
+        <Box sx={{ borderBottom: '1px solid #E2E8F0', px: 2 }}>
+          <Tabs
+            value={activeTab}
+            onChange={(_, v) => setActiveTab(v)}
+            variant="scrollable"
+            scrollButtons="auto"
+          >
+            <Tab label="Stock" sx={{ textTransform: 'none', fontWeight: 700 }} />
+            <Tab
+              sx={{ textTransform: 'none', fontWeight: 700 }}
+              label={
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  Low Stock
+                  {totalLowCount > 0 && (
+                    <Badge
+                      badgeContent={totalLowCount}
+                      color="error"
+                      sx={{ ml: 1, '& .MuiBadge-badge': { position: 'static', transform: 'none' } }}
+                    />
+                  )}
                 </Box>
-              )}
+              }
+            />
+            <Tab label="Old Stock" sx={{ textTransform: 'none', fontWeight: 700 }} />
+            <Tab label="History" sx={{ textTransform: 'none', fontWeight: 700 }} />
+          </Tabs>
+        </Box>
 
-              {/* VIEW 1: ALL CATALOG ITEMS STOCK HEALTH */}
-              {stockView === 'CATALOG' ? (
-                loadingAllItems ? (
-                  <LoadingState rows={8} />
-                ) : filteredCatalogItems.length === 0 ? (
-                  <EmptyState
-                    title="No matching inventory items found"
-                    description="Try adjusting your search query or filter tags."
-                  />
-                ) : (
-                  <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid #E2E8F0', borderRadius: '8px' }}>
-                    <Table size="small">
-                      <TableHead sx={{ bgcolor: '#F8FAFC' }}>
-                        <TableRow>
-                          <TableCell sx={{ fontWeight: 700, color: '#475569' }}>SKU CODE</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: '#475569' }}>ITEM DESCRIPTION</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: '#475569' }}>CATEGORY</TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 700, color: '#059669', bgcolor: '#F0FDF4' }}>
-                            USABLE STOCK
-                          </TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 700, color: '#475569' }}>
-                            MIN STOCK
-                          </TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 700, color: '#475569' }}>
-                            REORDER LEVEL
-                          </TableCell>
-                          <TableCell align="center" sx={{ fontWeight: 700, color: '#475569' }}>
-                            STATUS
-                          </TableCell>
-                          <TableCell align="center" sx={{ fontWeight: 700, color: '#475569' }}>
-                            ACTION
-                          </TableCell>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {filteredCatalogItems.map((item) => {
-                          const isLow = item.status === 'LOW_STOCK';
-                          const isInStock = item.status === 'IN_STOCK';
-
-                          return (
-                            <TableRow key={item.id} hover sx={{ bgcolor: isLow ? '#FFFBEB15' : 'inherit' }}>
-                              <TableCell sx={{ fontWeight: 700, color: item.item_type === 'PRODUCT' ? '#7C3AED' : '#2563EB' }}>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                  {item.item_code}
-                                  <Chip
-                                    label={item.item_type === 'PRODUCT' ? 'Product' : 'Material'}
-                                    size="small"
-                                    sx={{
-                                      height: 18,
-                                      fontSize: '0.65rem',
-                                      fontWeight: 600,
-                                      bgcolor: item.item_type === 'PRODUCT' ? '#F5F3FF' : '#EFF6FF',
-                                      color: item.item_type === 'PRODUCT' ? '#7C3AED' : '#2563EB',
-                                    }}
-                                  />
-                                </Box>
-                              </TableCell>
-                              <TableCell sx={{ fontWeight: 600, color: '#1E293B' }}>
-                                {item.item_name}
-                              </TableCell>
-                              <TableCell sx={{ color: '#64748B', fontSize: '0.82rem' }}>
-                                {item.category}
-                              </TableCell>
-                              <TableCell
-                                align="right"
-                                sx={{
-                                  fontWeight: 700,
-                                  fontSize: '0.88rem',
-                                  color: isInStock ? '#16A34A' : '#64748B',
-                                  bgcolor: isInStock ? '#F0FDF4' : 'inherit',
-                                }}
-                              >
-                                {item.usable_quantity.toLocaleString()} {item.unit_code}
-                              </TableCell>
-                              <TableCell align="right" sx={{ color: '#475569', fontSize: '0.82rem' }}>
-                                {item.minimum_stock > 0 ? `${item.minimum_stock.toLocaleString()} ${item.unit_code}` : '—'}
-                              </TableCell>
-                              <TableCell align="right" sx={{ color: '#475569', fontSize: '0.82rem' }}>
-                                {item.reorder_level > 0 ? `${item.reorder_level.toLocaleString()} ${item.unit_code}` : '—'}
-                              </TableCell>
-                              <TableCell align="center">
-                                <Chip
-                                  size="small"
-                                  label={
-                                    isInStock
-                                      ? 'In Stock'
-                                      : isLow
-                                        ? 'Low Stock (Reorder)'
-                                        : 'Out of Stock'
-                                  }
-                                  sx={{
-                                    height: 22,
-                                    fontSize: '0.7rem',
-                                    fontWeight: 700,
-                                    bgcolor: isInStock
-                                      ? '#ECFDF5'
-                                      : isLow
-                                        ? '#FEF2F2'
-                                        : '#F1F5F9',
-                                    color: isInStock
-                                      ? '#059669'
-                                      : isLow
-                                        ? '#DC2626'
-                                        : '#64748B',
-                                    border: `1px solid ${isInStock
-                                        ? '#A7F3D0'
-                                        : isLow
-                                          ? '#FECACA'
-                                          : '#E2E8F0'
-                                      }`,
-                                  }}
-                                />
-                              </TableCell>
-                              <TableCell align="center">
-                                <Button
-                                  size="small"
-                                  variant="outlined"
-                                  onClick={() => handleOpenAdjustForItem(item)}
-                                  sx={{
-                                    fontSize: '0.72rem',
-                                    py: 0.3,
-                                    px: 1.2,
-                                    textTransform: 'none',
-                                    fontWeight: 600,
-                                    borderColor: '#E2E8F0',
-                                    color: '#334155',
-                                    '&:hover': { bgcolor: '#F8FAFC' },
-                                  }}
-                                >
-                                  Adjust
-                                </Button>
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
-                )
-              ) : (
-                /* VIEW 2: SPECIFIC WAREHOUSE LOTS */
-                loadingBalances ? (
-                  <LoadingState rows={6} />
-                ) : filteredBalances.length === 0 ? (
-                  <EmptyState
-                    title="No warehouse lots currently stocked"
-                    description="Items will appear here once initial opening stock or material inward receipts are verified."
-                  />
-                ) : (
-                  <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid #E2E8F0', borderRadius: '8px' }}>
-                    <Table size="small">
-                      <TableHead sx={{ bgcolor: '#F8FAFC' }}>
-                        <TableRow>
-                          <TableCell sx={{ fontWeight: 700, color: '#475569' }}>ITEM CODE</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: '#475569' }}>ITEM DESCRIPTION</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: '#475569' }}>LOCATION / WAREHOUSE</TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 700, color: '#059669', bgcolor: '#F0FDF4' }}>
-                            USABLE STOCK
-                          </TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 700, color: '#475569' }}>
-                            RESERVED
-                          </TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 700, color: '#DC2626', bgcolor: '#FEF2F2' }}>
-                            QUARANTINED
-                          </TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: '#475569' }}>UOM</TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 700, color: '#475569' }}>LAST UPDATED</TableCell>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {filteredBalances.map((b) => (
-                          <TableRow key={b.id} hover>
-                            <TableCell sx={{ fontWeight: 700, color: '#2563EB' }}>
-                              {b.material_code || b.product_code || 'N/A'}
-                            </TableCell>
-                            <TableCell sx={{ fontWeight: 600, color: '#1E293B' }}>
-                              {b.material_name || b.product_name}
-                              {b.batch_number && (
-                                <Chip
-                                  label={`Batch: ${b.batch_number}`}
-                                  size="small"
-                                  sx={{ ml: 1, height: 18, fontSize: '0.68rem', bgcolor: '#F1F5F9' }}
-                                />
-                              )}
-                            </TableCell>
-                            <TableCell sx={{ color: '#475569' }}>
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                <LocationOnOutlinedIcon sx={{ fontSize: 15, color: '#94A3B8' }} />
-                                {b.location_name || 'Main Factory / Peenya'}
-                              </Box>
-                            </TableCell>
-                            <TableCell align="right" sx={{ fontWeight: 700, color: '#059669', bgcolor: '#F0FDF4' }}>
-                              {Number(b.usable_quantity).toLocaleString()}
-                            </TableCell>
-                            <TableCell align="right" sx={{ color: '#64748B' }}>
-                              {Number(b.reserved_quantity).toLocaleString()}
-                            </TableCell>
-                            <TableCell align="right" sx={{ fontWeight: 600, color: '#DC2626', bgcolor: '#FEF2F2' }}>
-                              {Number(b.quarantined_quantity).toLocaleString()}
-                            </TableCell>
-                            <TableCell sx={{ color: '#64748B' }}>{b.unit_code}</TableCell>
-                            <TableCell align="right" sx={{ fontSize: '0.75rem', color: '#64748B' }}>
-                              {new Date(b.updated_at).toLocaleDateString()}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
-                )
-              )}
-            </>
-          ) : (
-            /* TAB 1: IMMUTABLE DOUBLE-ENTRY LEDGER */
-            loadingTx ? (
-              <LoadingState rows={8} />
-            ) : transactions.length === 0 ? (
-              <EmptyState
-                title="No stock ledger transactions recorded yet"
-                description="Any physical inventory action (Inward receiving, production issue, adjustments, or dispatch) will append immutable audit records here."
+        <CardContent sx={{ p: { xs: 1.5, sm: 2.5 } }}>
+          {/* Simple Filter Row (for Tabs 0, 1, 2) */}
+          {activeTab !== 3 && (
+            <Box
+              sx={{
+                display: 'flex',
+                gap: 1.5,
+                mb: 2,
+                flexWrap: 'wrap',
+                alignItems: 'center',
+              }}
+            >
+              <TextField
+                size="small"
+                placeholder="Search item or warehouse..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                sx={{ minWidth: { xs: '100%', sm: 240 }, flexGrow: { xs: 1, sm: 0 } }}
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <SearchIcon fontSize="small" sx={{ color: '#94A3B8' }} />
+                      </InputAdornment>
+                    ),
+                    endAdornment: search ? (
+                      <InputAdornment position="end">
+                        <IconButton size="small" onClick={() => setSearch('')}>
+                          <ClearOutlinedIcon fontSize="small" />
+                        </IconButton>
+                      </InputAdornment>
+                    ) : null,
+                  },
+                }}
               />
+
+              <TextField
+                select
+                size="small"
+                label="Type"
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value as any)}
+                sx={{ minWidth: 130 }}
+              >
+                <MenuItem value="ALL">All</MenuItem>
+                <MenuItem value="PRODUCT">Products</MenuItem>
+                <MenuItem value="MATERIAL">Materials</MenuItem>
+              </TextField>
+
+              <TextField
+                select
+                size="small"
+                label="Warehouse"
+                value={locationFilter}
+                onChange={(e) => setLocationFilter(e.target.value)}
+                sx={{ minWidth: 180 }}
+              >
+                <MenuItem value="">All Warehouses</MenuItem>
+                {locations.map((loc) => (
+                  <MenuItem key={loc.id} value={loc.id}>
+                    {loc.name}
+                  </MenuItem>
+                ))}
+              </TextField>
+
+              {activeTab === 1 && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="error"
+                  startIcon={<EmailOutlinedIcon />}
+                  disabled={emailAlertMutation.isPending}
+                  onClick={() => emailAlertMutation.mutate()}
+                  sx={{ textTransform: 'none', fontWeight: 600, ml: { sm: 'auto' } }}
+                >
+                  {emailAlertMutation.isPending ? 'Sending...' : 'Email Admins'}
+                </Button>
+              )}
+            </Box>
+          )}
+
+          {/* TAB 0: STOCK */}
+          {activeTab === 0 && (
+            loadingItems ? (
+              <LoadingState rows={6} />
+            ) : filteredItems.length === 0 ? (
+              <EmptyState title="No stock items found" />
             ) : (
-              <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid #E2E8F0', borderRadius: '8px' }}>
-                <Table size="small">
+              <TableContainer sx={{ overflowX: 'auto' }}>
+                <Table size="small" sx={{ minWidth: 680 }}>
                   <TableHead sx={{ bgcolor: '#F8FAFC' }}>
                     <TableRow>
-                      <TableCell sx={{ fontWeight: 700, color: '#475569' }}>TIMESTAMP</TableCell>
-                      <TableCell sx={{ fontWeight: 700, color: '#475569' }}>TRANSACTION TYPE</TableCell>
-                      <TableCell sx={{ fontWeight: 700, color: '#475569' }}>ITEM / MATERIAL</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700, color: '#475569' }}>QTY DELTA</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700, color: '#0F172A' }}>RUNNING BALANCE</TableCell>
-                      <TableCell sx={{ fontWeight: 700, color: '#475569' }}>SOURCE / DESTINATION</TableCell>
-                      <TableCell sx={{ fontWeight: 700, color: '#475569' }}>OPERATOR</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>ITEM</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>TYPE</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>WAREHOUSE</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>STOCK</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>MIN</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>STATUS</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>ACTION</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {filteredItems.map((it) => (
+                      <TableRow key={`${it.item_type}-${it.id}`} hover>
+                        <TableCell>
+                          <Typography variant="body2" sx={{ fontWeight: 700, color: '#0F172A' }}>
+                            {it.item_name}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: '#64748B' }}>
+                            {it.item_code}
+                          </Typography>
+                        </TableCell>
+                        <TableCell>
+                          <Chip
+                            size="small"
+                            label={it.item_type === 'PRODUCT' ? 'Product' : 'Material'}
+                            color={it.item_type === 'PRODUCT' ? 'primary' : 'default'}
+                            variant="outlined"
+                            sx={{ fontWeight: 600, height: 22 }}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
+                            <LocationOnOutlinedIcon sx={{ fontSize: 15, color: '#64748B' }} />
+                            <Typography variant="body2" sx={{ color: '#334155', fontSize: '0.82rem' }}>
+                              {it.location_names || 'Not Assigned'}
+                            </Typography>
+                          </Box>
+                        </TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700, color: it.usable_quantity <= 0 ? '#DC2626' : '#0F172A' }}>
+                          {it.usable_quantity.toLocaleString('en-IN')} {it.unit_code}
+                        </TableCell>
+                        <TableCell align="right" sx={{ color: '#64748B' }}>
+                          {it.minimum_stock}
+                        </TableCell>
+                        <TableCell>
+                          <Chip
+                            size="small"
+                            label={it.status === 'OUT_OF_STOCK' ? 'Out' : it.status === 'LOW_STOCK' ? 'Low' : 'OK'}
+                            color={it.status === 'OUT_OF_STOCK' ? 'error' : it.status === 'LOW_STOCK' ? 'warning' : 'success'}
+                            sx={{ fontWeight: 700, height: 22 }}
+                          />
+                        </TableCell>
+                        <TableCell align="right">
+                          <Tooltip title="Add Stock">
+                            <IconButton size="small" color="primary" onClick={() => openAddOldStock(it)}>
+                              <AddRoundedIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Adjust Stock">
+                            <IconButton size="small" onClick={() => openAdjust(it)}>
+                              <TuneIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )
+          )}
+
+          {/* TAB 1: LOW STOCK SCREEN */}
+          {activeTab === 1 && (
+            loadingItems ? (
+              <LoadingState rows={5} />
+            ) : lowStockItems.length === 0 ? (
+              <EmptyState title="All stock levels are healthy" />
+            ) : (
+              <TableContainer sx={{ overflowX: 'auto' }}>
+                <Table size="small" sx={{ minWidth: 640 }}>
+                  <TableHead sx={{ bgcolor: '#FEF2F2' }}>
+                    <TableRow>
+                      <TableCell sx={{ fontWeight: 700, color: '#991B1B' }}>ITEM</TableCell>
+                      <TableCell sx={{ fontWeight: 700, color: '#991B1B' }}>WAREHOUSE</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700, color: '#991B1B' }}>STOCK</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700, color: '#991B1B' }}>MIN</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700, color: '#991B1B' }}>SHORT</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700, color: '#991B1B' }}>ACTION</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {lowStockItems.map((it) => {
+                      const shortage = Math.max(0, it.minimum_stock - it.usable_quantity);
+                      return (
+                        <TableRow key={`low-${it.id}`} hover>
+                          <TableCell>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#0F172A' }}>
+                              {it.item_name}
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: '#64748B' }}>
+                              {it.item_code} • {it.item_type === 'PRODUCT' ? 'Product' : 'Material'}
+                            </Typography>
+                          </TableCell>
+                          <TableCell>{it.location_names || 'Not Assigned'}</TableCell>
+                          <TableCell align="right">
+                            <Chip
+                              size="small"
+                              label={`${it.usable_quantity} ${it.unit_code}`}
+                              color={it.usable_quantity <= 0 ? 'error' : 'warning'}
+                              sx={{ fontWeight: 700, height: 22 }}
+                            />
+                          </TableCell>
+                          <TableCell align="right">{it.minimum_stock}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 700, color: '#DC2626' }}>
+                            {shortage} {it.unit_code}
+                          </TableCell>
+                          <TableCell align="right">
+                            <Button
+                              size="small"
+                              variant="contained"
+                              startIcon={<AddRoundedIcon />}
+                              onClick={() => openAddOldStock(it)}
+                              sx={{ bgcolor: '#14532D', textTransform: 'none', fontWeight: 600, '&:hover': { bgcolor: '#166534' } }}
+                            >
+                              Restock
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )
+          )}
+
+          {/* TAB 2: OLD STOCK (ADD / EDIT / VIEW) */}
+          {activeTab === 2 && (
+            loadingOldStock ? (
+              <LoadingState rows={5} />
+            ) : filteredOldStock.length === 0 ? (
+              <EmptyState title="No old stock entries yet" actionText="Add Old Stock" onAction={() => openAddOldStock()} />
+            ) : (
+              <TableContainer sx={{ overflowX: 'auto' }}>
+                <Table size="small" sx={{ minWidth: 680 }}>
+                  <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+                    <TableRow>
+                      <TableCell sx={{ fontWeight: 700 }}>ENTRY #</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>ITEM</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>WAREHOUSE</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>QTY</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>RATE</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>DATE</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>ACTION</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {filteredOldStock.map((entry) => (
+                      <TableRow key={entry.id} hover>
+                        <TableCell sx={{ fontWeight: 600, color: '#2563EB' }}>{entry.opening_number}</TableCell>
+                        <TableCell>
+                          <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                            {entry.product_name || entry.material_name}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: '#64748B' }}>
+                            {entry.product ? 'Product' : 'Material'}
+                          </Typography>
+                        </TableCell>
+                        <TableCell>{entry.location_name || 'Main Warehouse'}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>
+                          {Number(entry.quantity).toLocaleString('en-IN')} {entry.unit_code}
+                        </TableCell>
+                        <TableCell align="right">₹{Number(entry.rate || 0).toLocaleString('en-IN')}</TableCell>
+                        <TableCell>{entry.date}</TableCell>
+                        <TableCell align="right">
+                          <Tooltip title="View">
+                            <IconButton size="small" onClick={() => setViewingEntry(entry)}>
+                              <VisibilityOutlinedIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Edit">
+                            <IconButton size="small" color="primary" onClick={() => openEditOldStock(entry)}>
+                              <EditOutlinedIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )
+          )}
+
+          {/* TAB 3: HISTORY */}
+          {activeTab === 3 && (
+            loadingTx ? (
+              <LoadingState rows={6} />
+            ) : transactions.length === 0 ? (
+              <EmptyState title="No stock history yet" />
+            ) : (
+              <TableContainer sx={{ overflowX: 'auto' }}>
+                <Table size="small" sx={{ minWidth: 680 }}>
+                  <TableHead sx={{ bgcolor: '#F8FAFC' }}>
+                    <TableRow>
+                      <TableCell sx={{ fontWeight: 700 }}>DATE</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>TYPE</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>ITEM</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>WAREHOUSE</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>QTY</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>BALANCE</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {transactions.map((tx) => {
-                      const isIncoming =
-                        tx.transaction_type.includes('IN') ||
-                        tx.transaction_type.includes('OUTPUT') ||
-                        tx.transaction_type.includes('OPENING');
-
+                      const isOut = Boolean(tx.from_location && !tx.to_location);
                       return (
                         <TableRow key={tx.id} hover>
-                          <TableCell sx={{ fontSize: '0.76rem', color: '#64748B' }}>
-                            {new Date(tx.created_at).toLocaleString()}
-                          </TableCell>
+                          <TableCell>{(tx.created_at || '').slice(0, 10)}</TableCell>
                           <TableCell>
                             <Chip
-                              label={tx.transaction_type.replace(/_/g, ' ')}
                               size="small"
-                              sx={{
-                                fontSize: '0.68rem',
-                                height: 20,
-                                fontWeight: 700,
-                                bgcolor: isIncoming ? '#ECFDF5' : '#EFF6FF',
-                                color: isIncoming ? '#059669' : '#2563EB',
-                                border: `1px solid ${isIncoming ? '#A7F3D0' : '#BFDBFE'}`,
-                              }}
+                              label={tx.transaction_type.replace(/_/g, ' ')}
+                              color={isOut ? 'error' : 'success'}
+                              variant="outlined"
+                              sx={{ fontWeight: 600, height: 22 }}
                             />
                           </TableCell>
-                          <TableCell sx={{ fontWeight: 600, color: '#1E293B' }}>
-                            {tx.material_name || tx.product_name}
+                          <TableCell sx={{ fontWeight: 600 }}>{tx.product_name || tx.material_name}</TableCell>
+                          <TableCell>{tx.to_location_name || tx.from_location_name || '-'}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 700, color: isOut ? '#DC2626' : '#16A34A' }}>
+                            {isOut ? '-' : '+'}{Number(tx.quantity).toLocaleString('en-IN')} {tx.unit_code}
                           </TableCell>
-                          <TableCell
-                            align="right"
-                            sx={{
-                              fontWeight: 700,
-                              color: isIncoming ? '#059669' : '#2563EB',
-                            }}
-                          >
-                            {isIncoming ? '+' : '-'}{Number(tx.quantity).toLocaleString()} {tx.unit_code}
-                          </TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 700, color: '#0F172A' }}>
-                            {Number(tx.balance_after).toLocaleString()}
-                          </TableCell>
-                          <TableCell sx={{ fontSize: '0.8rem', color: '#475569' }}>
-                            {tx.to_location_name || tx.from_location_name || tx.reference_type || 'Main Facility'}
-                          </TableCell>
-                          <TableCell sx={{ fontSize: '0.78rem', color: '#64748B' }}>
-                            {tx.created_by_name || 'System Administrator'}
+                          <TableCell align="right" sx={{ fontWeight: 700 }}>
+                            {Number(tx.balance_after).toLocaleString('en-IN')}
                           </TableCell>
                         </TableRow>
                       );
@@ -901,334 +868,341 @@ export const InventoryPage: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* MODAL 1: ADJUST STOCK */}
-      <Dialog open={adjustOpen} onClose={() => setAdjustOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>Adjust Stock</DialogTitle>
+      {/* ADD / EDIT OLD STOCK MODAL */}
+      <Dialog open={oldStockModalOpen} onClose={() => setOldStockModalOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700 }}>
+          {editingEntry ? `Edit Old Stock (${editingEntry.opening_number})` : 'Add Old Stock'}
+        </DialogTitle>
+        <DialogContent>
+          <Grid container spacing={2} sx={{ mt: 0.5 }}>
+            {!editingEntry && (
+              <Grid size={{ xs: 12 }}>
+                <Box sx={{ display: 'flex', gap: 1 }}>
+                  <Chip
+                    label="Product"
+                    clickable
+                    color={entryType === 'PRODUCT' ? 'primary' : 'default'}
+                    onClick={() => {
+                      setEntryType('PRODUCT');
+                      setEntryItemId('');
+                    }}
+                    sx={{ fontWeight: 700 }}
+                  />
+                  <Chip
+                    label="Material"
+                    clickable
+                    color={entryType === 'MATERIAL' ? 'primary' : 'default'}
+                    onClick={() => {
+                      setEntryType('MATERIAL');
+                      setEntryItemId('');
+                    }}
+                    sx={{ fontWeight: 700 }}
+                  />
+                </Box>
+              </Grid>
+            )}
+
+            <Grid size={{ xs: 12 }}>
+              <TextField
+                select
+                fullWidth
+                size="small"
+                label={entryType === 'PRODUCT' ? 'Product' : 'Material'}
+                disabled={Boolean(editingEntry)}
+                value={entryItemId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setEntryItemId(id);
+                  if (entryType === 'PRODUCT') {
+                    const p = products.find((x) => x.id === id);
+                    if (p?.cost_price) setEntryRate(Number(p.cost_price));
+                  }
+                }}
+              >
+                {entryType === 'PRODUCT'
+                  ? products.map((p) => (
+                      <MenuItem key={p.id} value={p.id}>
+                        {p.product_name} ({p.product_code})
+                      </MenuItem>
+                    ))
+                  : materials.map((m) => (
+                      <MenuItem key={m.id} value={m.id}>
+                        {m.name} ({m.material_code})
+                      </MenuItem>
+                    ))}
+              </TextField>
+            </Grid>
+
+            <Grid size={{ xs: 12 }}>
+              <TextField
+                select
+                fullWidth
+                size="small"
+                label="Warehouse Location"
+                required
+                value={entryLocationId}
+                onChange={(e) => setEntryLocationId(e.target.value)}
+              >
+                {locations.map((loc) => (
+                  <MenuItem key={loc.id} value={loc.id}>
+                    {loc.name} ({loc.production_unit_code})
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+
+            <Grid size={{ xs: 6 }}>
+              <TextField
+                fullWidth
+                size="small"
+                type="number"
+                label="Quantity"
+                slotProps={{ htmlInput: { min: 0, step: 'any' } }}
+                value={entryQty}
+                onChange={(e) => setEntryQty(parseFloat(e.target.value) || 0)}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 6 }}>
+              <TextField
+                fullWidth
+                size="small"
+                type="number"
+                label="Rate (₹)"
+                slotProps={{ htmlInput: { min: 0, step: 'any' } }}
+                value={entryRate}
+                onChange={(e) => setEntryRate(parseFloat(e.target.value) || 0)}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 6 }}>
+              <TextField
+                fullWidth
+                size="small"
+                type="date"
+                label="Date"
+                slotProps={{ inputLabel: { shrink: true } }}
+                value={entryDate}
+                onChange={(e) => setEntryDate(e.target.value)}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 6 }}>
+              <TextField
+                fullWidth
+                size="small"
+                label="Reason"
+                value={entryReason}
+                onChange={(e) => setEntryReason(e.target.value)}
+              />
+            </Grid>
+          </Grid>
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setOldStockModalOpen(false)} sx={{ textTransform: 'none' }}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            disabled={!entryItemId || !entryLocationId || entryQty <= 0 || saveOldStockMutation.isPending}
+            onClick={() => saveOldStockMutation.mutate()}
+            sx={{ bgcolor: '#14532D', textTransform: 'none', fontWeight: 700, '&:hover': { bgcolor: '#166534' } }}
+          >
+            {saveOldStockMutation.isPending ? 'Saving...' : editingEntry ? 'Save Changes' : 'Add Stock'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* VIEW OLD STOCK MODAL */}
+      <Dialog open={Boolean(viewingEntry)} onClose={() => setViewingEntry(null)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700 }}>
+          {viewingEntry?.opening_number}
+        </DialogTitle>
+        <DialogContent>
+          {viewingEntry && (
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.2 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body2" color="text.secondary">Item</Typography>
+                <Typography variant="body2" fontWeight={700}>{viewingEntry.product_name || viewingEntry.material_name}</Typography>
+              </Box>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body2" color="text.secondary">Warehouse</Typography>
+                <Typography variant="body2" fontWeight={600}>{viewingEntry.location_name || 'Main Warehouse'}</Typography>
+              </Box>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body2" color="text.secondary">Quantity</Typography>
+                <Typography variant="body2" fontWeight={700}>{Number(viewingEntry.quantity)} {viewingEntry.unit_code}</Typography>
+              </Box>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body2" color="text.secondary">Rate</Typography>
+                <Typography variant="body2" fontWeight={600}>₹{Number(viewingEntry.rate || 0)}</Typography>
+              </Box>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body2" color="text.secondary">Value</Typography>
+                <Typography variant="body2" fontWeight={700}>₹{Number(viewingEntry.value || 0).toLocaleString('en-IN')}</Typography>
+              </Box>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body2" color="text.secondary">Date</Typography>
+                <Typography variant="body2" fontWeight={600}>{viewingEntry.date}</Typography>
+              </Box>
+              {viewingEntry.reason && (
+                <>
+                  <Divider sx={{ my: 0.5 }} />
+                  <Typography variant="caption" color="text.secondary">Reason</Typography>
+                  <Typography variant="body2">{viewingEntry.reason}</Typography>
+                </>
+              )}
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setViewingEntry(null)} sx={{ textTransform: 'none' }}>Close</Button>
+          <Button
+            variant="contained"
+            startIcon={<EditOutlinedIcon />}
+            onClick={() => {
+              const e = viewingEntry!;
+              setViewingEntry(null);
+              openEditOldStock(e);
+            }}
+            sx={{ bgcolor: '#14532D', textTransform: 'none', '&:hover': { bgcolor: '#166534' } }}
+          >
+            Edit
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* QUICK ADJUST MODAL */}
+      <Dialog open={adjustOpen} onClose={() => setAdjustOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700 }}>
+          Adjust — {adjustItem?.item_name}
+        </DialogTitle>
         <DialogContent>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
             <TextField
               select
               fullWidth
               size="small"
-              label="Select Catalog Item / Material"
-              required
-              value={adjustMaterial}
+              label="Warehouse Location"
+              value={adjustLocation}
               onChange={(e) => {
-                const id = e.target.value;
-                setAdjustMaterial(id);
-                const found = allItems.find((it) => it.id === id);
-                if (found) {
-                  setSystemQty(found.usable_quantity);
-                  setPhysicalQty(found.usable_quantity);
-                }
+                const locId = e.target.value;
+                setAdjustLocation(locId);
+                const locQty = adjustItem?.locations?.find((l) => l.location_id === locId)?.quantity ?? 0;
+                setSystemQty(locQty);
+                setPhysicalQty(locQty);
               }}
             >
-              {allItems.map((it) => (
-                <MenuItem key={it.id} value={it.id}>
-                  {it.item_code} - {it.item_name} ({it.usable_quantity} {it.unit_code} in stock)
-                </MenuItem>
+              {locations.map((loc) => (
+                <MenuItem key={loc.id} value={loc.id}>{loc.name}</MenuItem>
               ))}
             </TextField>
 
-            <TextField
-              select
-              fullWidth
-              size="small"
-              label="Warehouse Facility / Production Unit"
-              required
-              value={adjustLocation}
-              onChange={(e) => setAdjustLocation(e.target.value)}
-            >
-              {productionUnits.map((pu) => (
-                <MenuItem key={pu.id} value={pu.id}>
-                  {pu.name} ({pu.production_unit_code})
-                </MenuItem>
-              ))}
-            </TextField>
-
-            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
-              <TextField
-                fullWidth
-                size="small"
-                type="number"
-                label="System Book Quantity"
-                value={systemQty}
-                onChange={(e) => setSystemQty(parseFloat(e.target.value) || 0)}
-              />
-              <TextField
-                fullWidth
-                size="small"
-                type="number"
-                label="Physical Counted Quantity"
-                value={physicalQty}
-                onChange={(e) => setPhysicalQty(parseFloat(e.target.value) || 0)}
-              />
-            </Box>
-
-            <Box sx={{ p: 1.5, bgcolor: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-              <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>
-                Variance: {physicalQty - systemQty >= 0 ? `+${physicalQty - systemQty}` : physicalQty - systemQty} Units
-              </Typography>
-            </Box>
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 6 }}>
+                <TextField fullWidth size="small" label="System" disabled value={systemQty} />
+              </Grid>
+              <Grid size={{ xs: 6 }}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="number"
+                  label="New Qty"
+                  value={physicalQty}
+                  onChange={(e) => setPhysicalQty(parseFloat(e.target.value) || 0)}
+                />
+              </Grid>
+            </Grid>
 
             <TextField
               fullWidth
               size="small"
-              label="Adjustment Reason / Note"
-              placeholder="e.g. Month-end physical stock audit count"
+              label="Reason"
               value={adjustReason}
               onChange={(e) => setAdjustReason(e.target.value)}
             />
           </Box>
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setAdjustOpen(false)} sx={{ textTransform: 'none', color: '#64748B' }}>
-            Cancel
-          </Button>
+          <Button onClick={() => setAdjustOpen(false)} sx={{ textTransform: 'none' }}>Cancel</Button>
           <Button
             variant="contained"
-            disabled={!adjustMaterial || !adjustLocation || adjustMutation.isPending}
+            disabled={!adjustLocation || adjustMutation.isPending}
             onClick={() => adjustMutation.mutate()}
-            sx={{ bgcolor: '#14532D', textTransform: 'none', fontWeight: 600, '&:hover': { bgcolor: '#0B3B1F' } }}
+            sx={{ bgcolor: '#14532D', textTransform: 'none', fontWeight: 700, '&:hover': { bgcolor: '#166534' } }}
           >
-            {adjustMutation.isPending ? 'Saving...' : 'Post Adjustment'}
+            Save
           </Button>
         </DialogActions>
       </Dialog>
 
-      {/* MODAL 2: TRANSFER STOCK */}
-      <Dialog open={transferOpen} onClose={() => setTransferOpen(false)} maxWidth="sm" fullWidth>
+      {/* TRANSFER MODAL */}
+      <Dialog open={transferOpen} onClose={() => setTransferOpen(false)} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 700 }}>Transfer Stock</DialogTitle>
         <DialogContent>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              <Chip
+                label="Product"
+                clickable
+                color={transferItemType === 'PRODUCT' ? 'primary' : 'default'}
+                onClick={() => {
+                  setTransferItemType('PRODUCT');
+                  setTransferItemId('');
+                }}
+              />
+              <Chip
+                label="Material"
+                clickable
+                color={transferItemType === 'MATERIAL' ? 'primary' : 'default'}
+                onClick={() => {
+                  setTransferItemType('MATERIAL');
+                  setTransferItemId('');
+                }}
+              />
+            </Box>
+
             <TextField
               select
               fullWidth
               size="small"
-              label="Select Material"
-              required
-              value={transferMaterial}
-              onChange={(e) => setTransferMaterial(e.target.value)}
+              label={transferItemType === 'PRODUCT' ? 'Product' : 'Material'}
+              value={transferItemId}
+              onChange={(e) => setTransferItemId(e.target.value)}
             >
-              {materials.map((m) => (
-                <MenuItem key={m.id} value={m.id}>
-                  {m.material_code} - {m.name}
-                </MenuItem>
-              ))}
+              {transferItemType === 'PRODUCT'
+                ? products.map((p) => <MenuItem key={p.id} value={p.id}>{p.product_name}</MenuItem>)
+                : materials.map((m) => <MenuItem key={m.id} value={m.id}>{m.name}</MenuItem>)}
             </TextField>
 
-            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
-              <TextField
-                select
-                fullWidth
-                size="small"
-                label="Origin Facility (From)"
-                required
-                value={transferFrom}
-                onChange={(e) => setTransferFrom(e.target.value)}
-              >
-                {productionUnits.map((pu) => (
-                  <MenuItem key={pu.id} value={pu.id}>
-                    {pu.name}
-                  </MenuItem>
-                ))}
-              </TextField>
+            <TextField select fullWidth size="small" label="From Warehouse" value={transferFrom} onChange={(e) => setTransferFrom(e.target.value)}>
+              {locations.map((loc) => <MenuItem key={loc.id} value={loc.id}>{loc.name}</MenuItem>)}
+            </TextField>
 
-              <TextField
-                select
-                fullWidth
-                size="small"
-                label="Destination Facility (To)"
-                required
-                value={transferTo}
-                onChange={(e) => setTransferTo(e.target.value)}
-              >
-                {productionUnits
-                  .filter((pu) => pu.id !== transferFrom)
-                  .map((pu) => (
-                    <MenuItem key={pu.id} value={pu.id}>
-                      {pu.name}
-                    </MenuItem>
-                  ))}
-              </TextField>
-            </Box>
+            <TextField select fullWidth size="small" label="To Warehouse" value={transferTo} onChange={(e) => setTransferTo(e.target.value)}>
+              {locations.map((loc) => <MenuItem key={loc.id} value={loc.id}>{loc.name}</MenuItem>)}
+            </TextField>
 
             <TextField
               fullWidth
               size="small"
               type="number"
-              label="Transfer Quantity"
-              required
+              label="Quantity"
+              slotProps={{ htmlInput: { min: 1, step: 'any' } }}
               value={transferQty}
               onChange={(e) => setTransferQty(parseFloat(e.target.value) || 0)}
             />
           </Box>
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setTransferOpen(false)} sx={{ textTransform: 'none', color: '#64748B' }}>
-            Cancel
-          </Button>
+          <Button onClick={() => setTransferOpen(false)} sx={{ textTransform: 'none' }}>Cancel</Button>
           <Button
             variant="contained"
-            disabled={!transferMaterial || !transferFrom || !transferTo || transferQty <= 0 || transferMutation.isPending}
+            disabled={!transferItemId || !transferFrom || !transferTo || transferFrom === transferTo || transferQty <= 0 || transferMutation.isPending}
             onClick={() => transferMutation.mutate()}
-            sx={{ bgcolor: '#14532D', textTransform: 'none', fontWeight: 600, '&:hover': { bgcolor: '#0B3B1F' } }}
+            sx={{ bgcolor: '#14532D', textTransform: 'none', fontWeight: 700, '&:hover': { bgcolor: '#166534' } }}
           >
-            {transferMutation.isPending ? 'Transferring...' : 'Execute Transfer'}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* MODAL 3: ADD STOCK */}
-      <Dialog open={openingOpen} onClose={() => setOpeningOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>Add Stock</DialogTitle>
-        <DialogContent>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
-            <Box sx={{ display: 'flex', gap: 1 }}>
-              <Chip
-                label="Raw / Packing Material"
-                clickable
-                color={openingItemType === 'MATERIAL' ? 'primary' : 'default'}
-                onClick={() => {
-                  setOpeningItemType('MATERIAL');
-                  setOpeningItem('');
-                }}
-                sx={{ fontWeight: 700 }}
-              />
-              <Chip
-                label="Finished Goods Product"
-                clickable
-                color={openingItemType === 'PRODUCT' ? 'secondary' : 'default'}
-                onClick={() => {
-                  setOpeningItemType('PRODUCT');
-                  setOpeningItem('');
-                }}
-                sx={{ fontWeight: 700 }}
-              />
-            </Box>
-
-            <TextField
-              select
-              fullWidth
-              size="small"
-              label={openingItemType === 'MATERIAL' ? 'Select Raw Material' : 'Select Finished Product'}
-              required
-              value={openingItem}
-              onChange={(e) => {
-                const id = e.target.value;
-                setOpeningItem(id);
-                if (openingItemType === 'PRODUCT') {
-                  const p = products.find((prod) => prod.id === id);
-                  if (p && p.cost_price) setOpeningRate(Number(p.cost_price));
-                }
-              }}
-            >
-              {openingItemType === 'MATERIAL'
-                ? materials.map((m) => (
-                  <MenuItem key={m.id} value={m.id}>
-                    {m.material_code} - {m.name} ({m.unit_code || 'UOM'})
-                  </MenuItem>
-                ))
-                : products.map((p) => (
-                  <MenuItem key={p.id} value={p.id}>
-                    {p.product_code} - {p.product_name}
-                  </MenuItem>
-                ))}
-            </TextField>
-
-            <TextField
-              select
-              fullWidth
-              size="small"
-              label="Warehouse / Storage Facility"
-              required
-              value={openingLocation}
-              onChange={(e) => setOpeningLocation(e.target.value)}
-            >
-              {warehouses.length > 0 && (
-                <MenuItem disabled sx={{ fontWeight: 700, fontSize: '0.75rem', color: '#0D9488' }}>
-                  ── WAREHOUSES & GODOWNS ──
-                </MenuItem>
-              )}
-              {warehouses.map((wh) => (
-                <MenuItem
-                  key={wh.id}
-                  value={wh.production_unit || productionUnits[0]?.id || wh.id}
-                >
-                  {wh.warehouse_code} - {wh.name} ({wh.warehouse_type.replace(/_/g, ' ')})
-                </MenuItem>
-              ))}
-              {productionUnits.length > 0 && (
-                <MenuItem disabled sx={{ fontWeight: 700, fontSize: '0.75rem', color: '#4F46E5' }}>
-                  ── PRODUCTION PLANTS ──
-                </MenuItem>
-              )}
-              {productionUnits.map((pu) => (
-                <MenuItem key={pu.id} value={pu.id}>
-                  {pu.production_unit_code} - {pu.name}
-                </MenuItem>
-              ))}
-            </TextField>
-
-
-            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
-              <TextField
-                fullWidth
-                size="small"
-                type="number"
-                label="Opening Quantity"
-                required
-                value={openingQty}
-                onChange={(e) => setOpeningQty(parseFloat(e.target.value) || 0)}
-              />
-              <TextField
-                fullWidth
-                size="small"
-                type="number"
-                label="Unit Cost / Rate (₹)"
-                required
-                value={openingRate}
-                onChange={(e) => setOpeningRate(parseFloat(e.target.value) || 0)}
-              />
-            </Box>
-
-            <Box sx={{ p: 1.5, bgcolor: '#F0FDF4', borderRadius: '8px', border: '1px solid #BBF7D0' }}>
-              <Typography variant="body2" sx={{ fontWeight: 700, color: '#166534' }}>
-                Total Opening Stock Asset Valuation: ₹{(openingQty * openingRate).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-              </Typography>
-            </Box>
-
-            <TextField
-              fullWidth
-              size="small"
-              type="date"
-              label="Stock Verification Date"
-              slotProps={{ inputLabel: { shrink: true } }}
-              value={openingDate}
-              onChange={(e) => setOpeningDate(e.target.value)}
-            />
-
-            <TextField
-              fullWidth
-              size="small"
-              label="Legacy Register Reference / Notes"
-              placeholder="e.g. Physical inventory count verified by Store Manager"
-              value={openingReason}
-              onChange={(e) => setOpeningReason(e.target.value)}
-            />
-          </Box>
-        </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setOpeningOpen(false)} sx={{ textTransform: 'none', color: '#64748B' }}>
-            Cancel
-          </Button>
-          <Button
-            variant="contained"
-            disabled={!openingItem || !openingLocation || openingQty <= 0 || openingStockMutation.isPending}
-            onClick={() => openingStockMutation.mutate()}
-            sx={{ bgcolor: '#0284C7', textTransform: 'none', fontWeight: 700, '&:hover': { bgcolor: '#0369A1' } }}
-          >
-            {openingStockMutation.isPending ? 'Posting...' : 'Post Opening Stock'}
+            Transfer
           </Button>
         </DialogActions>
       </Dialog>

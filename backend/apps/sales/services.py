@@ -94,26 +94,25 @@ class SalesService:
     @classmethod
     @transaction.atomic
     def dispatch_order(cls, order: SalesOrder, from_location, user) -> SalesOrder:
-        if order.is_stock_deducted:
-            raise InvalidStatusTransitionError("Finished goods stock has already been deducted for this sales order.")
+        # Only deduct stock if it wasn't already auto-deducted when the order was created
+        if not order.is_stock_deducted:
+            if not from_location:
+                from_location = ProductionUnit.objects.filter(is_deleted=False).first()
 
-        if not from_location:
-            from_location = ProductionUnit.objects.filter(is_deleted=False).first()
+            for item in order.items.filter(is_deleted=False):
+                InventoryService.sell_product(
+                    product=item.product,
+                    quantity=item.quantity,
+                    unit=item.product.unit,
+                    from_location=from_location,
+                    reference_id=order.id,
+                    created_by=user,
+                    rate=item.rate,
+                    allow_negative=True,
+                    notes=f"Sales Order fulfillment {order.sales_order_number} to {order.customer.name}"
+                )
+            order.is_stock_deducted = True
 
-        # Deduct finished goods atomically via InventoryService
-        for item in order.items.filter(is_deleted=False):
-            InventoryService.sell_product(
-                product=item.product,
-                quantity=item.quantity,
-                unit=item.product.unit,
-                from_location=from_location,
-                reference_id=order.id,
-                created_by=user,
-                rate=item.rate,
-                notes=f"Sales Order fulfillment {order.sales_order_number} to {order.customer.name}"
-            )
-
-        order.is_stock_deducted = True
         order.status = 'DISPATCHED'
         order.updated_by = user
         order.save(update_fields=['is_stock_deducted', 'status', 'updated_by', 'updated_at'])

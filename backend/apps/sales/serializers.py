@@ -67,17 +67,48 @@ class SalesOrderSerializer(serializers.ModelSerializer):
         ]
 
     def create(self, validated_data):
+        from django.db import transaction
+        from apps.inventory.models import StockBalance
+        from apps.inventory.services import InventoryService
+        from apps.masters.models import ProductionUnit
+
         items_data = validated_data.pop('items', [])
         user = self.context['request'].user
         validated_data['sales_order_number'] = DocumentNumberService.generate_number(prefix='SO')
         validated_data['created_by'] = user
-        order = super().create(validated_data)
 
-        for item_data in items_data:
-            SalesOrderItem.objects.create(sales_order=order, created_by=user, **item_data)
+        with transaction.atomic():
+            order = super().create(validated_data)
 
-        order.recalculate_totals()
-        order.save()
+            default_loc = ProductionUnit.objects.filter(is_deleted=False).first()
+
+            for item_data in items_data:
+                so_item = SalesOrderItem.objects.create(sales_order=order, created_by=user, **item_data)
+                # Automatically deduct product stock from the warehouse with highest available qty
+                best_bal = (
+                    StockBalance.objects.filter(product=so_item.product, location__isnull=False)
+                    .order_by('-usable_quantity')
+                    .first()
+                )
+                from_location = best_bal.location if best_bal else default_loc
+                if from_location:
+                    InventoryService.sell_product(
+                        product=so_item.product,
+                        quantity=so_item.quantity,
+                        unit=so_item.product.unit,
+                        from_location=from_location,
+                        reference_id=order.id,
+                        created_by=user,
+                        rate=so_item.rate,
+                        allow_negative=True,
+                        notes=f"Auto stock reduction for Sales Order {order.sales_order_number}"
+                    )
+
+            order.recalculate_totals()
+            if items_data:
+                order.is_stock_deducted = True
+                order.status = 'CONFIRMED'
+            order.save()
         return order
 
 

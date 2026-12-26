@@ -61,38 +61,17 @@ const navSections: NavSection[] = [
   {
     items: [
       { label: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard fontSize="small" />, color: '#059669', bg: '#ECFDF5' },
-    ],
-  },
-  {
-    title: 'OPERATIONS',
-    items: [
       { label: 'Planning', path: '/planning', icon: <CalendarMonthOutlinedIcon fontSize="small" />, color: '#2563EB', bg: '#EFF6FF' },
-      { label: 'Purchasing', path: '/purchases', icon: <ShoppingBagOutlinedIcon fontSize="small" />, color: '#D97706', bg: '#FFFBEB' },
+      { label: 'Purchase', path: '/purchases', icon: <ShoppingBagOutlinedIcon fontSize="small" />, color: '#D97706', bg: '#FFFBEB' },
       { label: 'Inward & QC', path: '/inward', icon: <MoveToInboxOutlinedIcon fontSize="small" />, color: '#0D9488', bg: '#F0FDFA' },
       { label: 'Inventory', path: '/inventory', icon: <Inventory2OutlinedIcon fontSize="small" />, color: '#6366F1', bg: '#EEF2FF' },
       { label: 'Production', path: '/production', icon: <PrecisionManufacturingOutlinedIcon fontSize="small" />, color: '#7C3AED', bg: '#F5F3FF' },
       { label: 'Shipping', path: '/shipping', icon: <LocalShippingOutlinedIcon fontSize="small" />, color: '#0284C7', bg: '#F0F9FF' },
-      { label: 'Sales Orders', path: '/sales', icon: <ReceiptLongOutlinedIcon fontSize="small" />, color: '#16A34A', bg: '#F0FDF4' },
-      { label: 'Sales Returns', path: '/sales/returns', icon: <AssignmentReturnOutlinedIcon fontSize="small" />, color: '#EA580C', bg: '#FFF7ED' },
-    ],
-  },
-  {
-    title: 'REPORTS',
-    items: [
-      { label: 'Reports', path: '/reports', icon: <BarChartOutlinedIcon fontSize="small" />, color: '#9333EA', bg: '#FAF5FF' },
-    ],
-  },
-  {
-    title: 'MASTERS',
-    items: [
+      { label: 'Sales', path: '/sales', icon: <ReceiptLongOutlinedIcon fontSize="small" />, color: '#16A34A', bg: '#F0FDF4' },
+      { label: 'Sales Return', path: '/sales/returns', icon: <AssignmentReturnOutlinedIcon fontSize="small" />, color: '#EA580C', bg: '#FFF7ED' },
+      { label: 'Report', path: '/reports', icon: <BarChartOutlinedIcon fontSize="small" />, color: '#9333EA', bg: '#FAF5FF' },
       { label: 'Masters', path: '/masters', icon: <CategoryOutlinedIcon fontSize="small" />, color: '#E11D48', bg: '#FFF1F2' },
-    ],
-  },
-  {
-    title: 'SYSTEM',
-    items: [
       { label: 'Notifications', path: '/notifications', icon: <NotificationsNoneOutlinedIcon fontSize="small" />, color: '#F59E0B', bg: '#FFFBEB' },
-      { label: 'Audit Logs', path: '/audit-logs', icon: <HistoryEduOutlinedIcon fontSize="small" />, color: '#64748B', bg: '#F8FAFC' },
       { label: 'Settings', path: '/settings', icon: <SettingsOutlinedIcon fontSize="small" />, color: '#52525B', bg: '#F4F4F5' },
     ],
   },

@@ -31,6 +31,8 @@ import AssignmentReturnOutlinedIcon from '@mui/icons-material/AssignmentReturnOu
 import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import CurrencyRupeeIcon from '@mui/icons-material/CurrencyRupee';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
+import PictureAsPdfOutlinedIcon from '@mui/icons-material/PictureAsPdfOutlined';
 import { apiClient } from '../../api/client';
 import { SalesOrder } from '../../types';
 import { PageHeader } from '../../components/common/PageHeader';
@@ -38,7 +40,8 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { LoadingState } from '../../components/common/LoadingState';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ExportActions } from '../../components/common/ExportActions';
-import { exportToExcel, exportToPdf } from '../../utils/exportUtils';
+import { exportToExcel, exportToPdf, generateQuotationPdf } from '../../utils/exportUtils';
+import { generateInvoicePdf } from '../../utils/generateInvoicePdf';
 
 export const SalesOrderListPage: React.FC = () => {
   const navigate = useNavigate();
@@ -413,7 +416,25 @@ export const SalesOrderListPage: React.FC = () => {
                             <TableCell>
                               <StatusBadge status={so.status} />
                             </TableCell>
-                            <TableCell align="center" onClick={(e) => e.stopPropagation()}>
+                            <TableCell align="center" onClick={(e) => e.stopPropagation()} sx={{ whiteSpace: 'nowrap' }}>
+                              <Tooltip title="Download Quotation PDF">
+                                <IconButton
+                                  size="small"
+                                  onClick={() => generateQuotationPdf(so)}
+                                  sx={{ color: '#2563EB', '&:hover': { bgcolor: '#EFF6FF' } }}
+                                >
+                                  <DescriptionOutlinedIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                              <Tooltip title="Download Invoice PDF">
+                                <IconButton
+                                  size="small"
+                                  onClick={() => generateInvoicePdf(so)}
+                                  sx={{ color: '#D97706', '&:hover': { bgcolor: '#FFFBEB' } }}
+                                >
+                                  <PictureAsPdfOutlinedIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
                               <Tooltip title="View Order Details">
                                 <IconButton
                                   size="small"

@@ -11,8 +11,17 @@ env = environ.Env(
     SECRET_KEY=(str, 'django-insecure-erp-dev-key-change-in-production-!@#$12345'),
     DATABASE_URL=(str, 'postgres://postgres:12345@localhost:5432/mdparoma_app'),
     ALLOWED_HOSTS=(list, ['*']),
-    CORS_ALLOWED_ORIGINS=(list, ['http://localhost:5173', 'http://127.0.0.1:5173']),
-    CSRF_TRUSTED_ORIGINS=(list, ['http://localhost:5173', 'http://127.0.0.1:5173']),
+    CORS_ALLOWED_ORIGINS=(list, [
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+        'https://mdp-app-one.vercel.app',
+    ]),
+    CSRF_TRUSTED_ORIGINS=(list, [
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+        'https://mdp-app-one.vercel.app',
+        'https://mdp-backend-7qvc.onrender.com',
+    ]),
 )
 
 env_file = BASE_DIR / '.env'
@@ -61,8 +70,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -193,8 +202,25 @@ SIMPLE_JWT = {
 
 # CORS configuration
 CORS_ALLOW_ALL_ORIGINS = DEBUG
-CORS_ALLOWED_ORIGINS = env('CORS_ALLOWED_ORIGINS')
-CSRF_TRUSTED_ORIGINS = env('CSRF_TRUSTED_ORIGINS')
+_default_cors_origins = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'https://mdp-app-one.vercel.app',
+]
+_env_cors_origins = [o.strip().rstrip('/') for o in env('CORS_ALLOWED_ORIGINS') if o.strip()]
+CORS_ALLOWED_ORIGINS = list(dict.fromkeys(_default_cors_origins + _env_cors_origins))
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r'^https://.*\.vercel\.app$',
+]
+
+_default_csrf_origins = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'https://mdp-app-one.vercel.app',
+    'https://mdp-backend-7qvc.onrender.com',
+]
+_env_csrf_origins = [o.strip().rstrip('/') for o in env('CSRF_TRUSTED_ORIGINS') if o.strip()]
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(_default_csrf_origins + _env_csrf_origins))
 CORS_ALLOW_CREDENTIALS = True
 
 # OpenAPI / Swagger

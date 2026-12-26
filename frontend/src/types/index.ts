@@ -282,6 +282,9 @@ export interface InventoryCatalogItem {
   cost_price: number;
   valuation: number;
   status: 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
+  unit_id?: string;
+  locations?: { location_id: string; location_name: string; quantity: number }[];
+  location_names?: string;
 }
 
 export interface StockTransaction {

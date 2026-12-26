@@ -129,6 +129,66 @@ class OpeningStockSerializer(serializers.ModelSerializer):
         )
         return opening
 
+    def update(self, instance, validated_data):
+        from decimal import Decimal
+        request = self.context.get('request')
+        user = getattr(request, 'user', None) if request else None
+        if not user or not getattr(user, 'is_authenticated', False):
+            from django.contrib.auth import get_user_model
+            user = get_user_model().objects.filter(is_superuser=True).first() or get_user_model().objects.first()
+
+        old_qty = Decimal(str(instance.quantity or 0))
+        old_location = instance.location
+        old_material = instance.material
+        old_product = instance.product
+
+        new_qty = Decimal(str(validated_data.get('quantity', old_qty)))
+        new_rate = Decimal(str(validated_data.get('rate', instance.rate or 0)))
+        new_location = validated_data.get('location', old_location)
+        validated_data['value'] = (new_qty * new_rate).quantize(Decimal('0.01'))
+        validated_data['updated_by'] = user
+
+        # Apply stock balance delta safely
+        if old_location == new_location:
+            diff = new_qty - old_qty
+            if diff != Decimal('0'):
+                InventoryService.adjust_stock(
+                    material=old_material,
+                    product=old_product,
+                    quantity_diff=diff,
+                    unit=instance.unit,
+                    location=old_location,
+                    reference_id=instance.id,
+                    created_by=user,
+                    reason=f"Edited old stock entry {instance.opening_number}"
+                )
+        else:
+            # Remove from old location and add to new location
+            if old_qty > Decimal('0') and old_location:
+                InventoryService.adjust_stock(
+                    material=old_material,
+                    product=old_product,
+                    quantity_diff=-old_qty,
+                    unit=instance.unit,
+                    location=old_location,
+                    reference_id=instance.id,
+                    created_by=user,
+                    reason=f"Moved old stock {instance.opening_number} out"
+                )
+            if new_qty > Decimal('0') and new_location:
+                InventoryService.adjust_stock(
+                    material=old_material,
+                    product=old_product,
+                    quantity_diff=new_qty,
+                    unit=instance.unit,
+                    location=new_location,
+                    reference_id=instance.id,
+                    created_by=user,
+                    reason=f"Moved old stock {instance.opening_number} in"
+                )
+
+        return super().update(instance, validated_data)
+
 
 class StockAdjustmentSerializer(serializers.ModelSerializer):
     material_name = serializers.CharField(source='material.name', read_only=True)
