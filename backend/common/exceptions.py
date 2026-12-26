@@ -43,8 +43,21 @@ def custom_exception_handler(exc, context):
                 message = str(response.data['detail'])
                 errors = response.data
             else:
-                message = "Validation failed"
                 errors = response.data
+                # Surface the actual validation error (e.g. non_field_errors[0]) instead of generic "Validation failed"
+                first_msg = None
+                if 'non_field_errors' in response.data and response.data['non_field_errors']:
+                    first_val = response.data['non_field_errors']
+                    first_msg = str(first_val[0]) if isinstance(first_val, list) else str(first_val)
+                else:
+                    for field_key, field_val in response.data.items():
+                        if isinstance(field_val, list) and field_val:
+                            first_msg = f"{field_key}: {field_val[0]}" if field_key != 'non_field_errors' else str(field_val[0])
+                            break
+                        elif field_val:
+                            first_msg = str(field_val)
+                            break
+                message = first_msg or "Validation failed"
         elif isinstance(response.data, list):
             message = response.data[0] if response.data else "Validation failed"
             errors = {'non_field_errors': response.data}

@@ -25,7 +25,7 @@ import { MdpLogo } from '../../components/common/MdpLogo';
 import { ProfessionalLoader } from '../../components/common/ProfessionalLoader';
 
 const demoRoles = [
-  { label: 'Super Admin', email: 'admin@mdp.com', role: 'Full Access', color: '#14532D', bg: '#F0FDF4', border: '#BBF7D0', icon: '👑' },
+  { label: 'Super Admin', email: 'admin@gmail.com', role: 'Full Access', color: '#14532D', bg: '#F0FDF4', border: '#BBF7D0', icon: '👑' },
   { label: 'Purchase Mgr', email: 'purchase@mdp.com', role: 'Procurement', color: '#D97706', bg: '#FFFBEB', border: '#FDE68A', icon: '🛍️' },
   { label: 'Store Mgr', email: 'store@mdp.com', role: 'Inward & Stock', color: '#0D9488', bg: '#F0FDFA', border: '#99F6E4', icon: '📦' },
   { label: 'Production Mgr', email: 'production@mdp.com', role: 'Batch Processing', color: '#7C3AED', bg: '#F5F3FF', border: '#DDD6FE', icon: '⚙️' },
@@ -33,9 +33,21 @@ const demoRoles = [
   { label: 'Accountant', email: 'accounts@mdp.com', role: 'Ledger & Audit', color: '#0284C7', bg: '#F0F9FF', border: '#BAE6FD', icon: '📊' },
 ];
 
+function extractLoginError(err: any, fallback: string): string {
+  const data = err?.response?.data;
+  const nonField = data?.errors?.non_field_errors;
+  if (Array.isArray(nonField) && nonField.length > 0) return String(nonField[0]);
+  if (data?.errors && typeof data.errors === 'object') {
+    const firstKey = Object.keys(data.errors)[0];
+    const firstVal = firstKey ? data.errors[firstKey] : null;
+    if (Array.isArray(firstVal) && firstVal.length > 0) return String(firstVal[0]);
+  }
+  return data?.message || err?.message || fallback;
+}
+
 export const LoginPage: React.FC = () => {
-  const [email, setEmail] = useState('admin@mdp.com');
-  const [password, setPassword] = useState('12345');
+  const [email, setEmail] = useState('admin@gmail.com');
+  const [password, setPassword] = useState('123456');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -52,22 +64,23 @@ export const LoginPage: React.FC = () => {
       await login(email, password);
       navigate('/dashboard');
     } catch (err: any) {
-      setError(err?.response?.data?.message || err?.message || 'Invalid credentials.');
+      setError(extractLoginError(err, 'Invalid email or password.'));
     } finally {
       setLoading(false);
     }
   };
 
   const handleQuickRole = async (roleEmail: string) => {
+    const demoPass = roleEmail === 'admin@gmail.com' ? '123456' : '12345';
     setEmail(roleEmail);
-    setPassword('12345');
+    setPassword(demoPass);
     setError('');
     setLoading(true);
     try {
-      await login(roleEmail, '12345');
+      await login(roleEmail, demoPass);
       navigate('/dashboard');
     } catch (err: any) {
-      setError(err?.response?.data?.message || err?.message || 'Failed demo sign in.');
+      setError(extractLoginError(err, 'Failed demo sign in.'));
     } finally {
       setLoading(false);
     }
