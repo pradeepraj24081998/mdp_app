@@ -17,9 +17,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import AddIcon from '@mui/icons-material/Add';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
+import PictureAsPdfOutlinedIcon from '@mui/icons-material/PictureAsPdfOutlined';
 import { apiClient } from '../../api/client';
 import { PageHeader } from '../../components/common/PageHeader';
 import { Customer, Product } from '../../types';
+import { generateQuotationPdf } from '../../utils/exportUtils';
+import { generateInvoicePdf } from '../../utils/generateInvoicePdf';
 
 interface SalesItemForm {
   product: string;
@@ -128,6 +132,39 @@ export const SalesOrderCreatePage: React.FC = () => {
       alert(`Error creating sales order: ${errMsg}`);
     },
   });
+
+  const handleBuildPreviewData = () => {
+    const cust = customers.find((c) => c.id === customer);
+    return {
+      id: 'preview',
+      sales_order_number: 'DRAFT',
+      customer,
+      customer_name: cust?.name || 'Customer',
+      customer_code: cust?.customer_code || '',
+      order_date: orderDate,
+      delivery_date: deliveryDate,
+      payment_type: paymentType,
+      status: 'DRAFT',
+      subtotal,
+      discount: 0,
+      tax: totalTax,
+      grand_total: grandTotal,
+      notes,
+      items: items.map((it) => {
+        const p = products.find((x) => x.id === it.product);
+        return {
+          product: it.product,
+          product_name: p?.product_name || 'Product',
+          product_code: p?.product_code || '',
+          quantity: it.quantity,
+          rate: it.rate,
+          discount: it.discount,
+          tax: it.tax,
+          total: Math.max(0, (it.quantity * it.rate) - it.discount + Number(it.tax || 0)),
+        };
+      }),
+    };
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -407,11 +444,31 @@ export const SalesOrderCreatePage: React.FC = () => {
                   </Box>
                 </Grid>
                 <Grid size={{ xs: 12, md: 5 }}>
-                  <Box sx={{ display: 'flex', gap: 1.5, justifyContent: { xs: 'stretch', md: 'flex-end' } }}>
+                  <Box sx={{ display: 'flex', gap: 1, justifyContent: { xs: 'stretch', md: 'flex-end' }, flexWrap: 'wrap' }}>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={<DescriptionOutlinedIcon />}
+                      disabled={!customer || items.some((i) => !i.product)}
+                      onClick={() => generateQuotationPdf(handleBuildPreviewData())}
+                      sx={{ textTransform: 'none', fontWeight: 600, color: '#1E40AF', borderColor: '#93C5FD', bgcolor: '#EFF6FF' }}
+                    >
+                      Quotation
+                    </Button>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={<PictureAsPdfOutlinedIcon />}
+                      disabled={!customer || items.some((i) => !i.product)}
+                      onClick={() => generateInvoicePdf(handleBuildPreviewData())}
+                      sx={{ textTransform: 'none', fontWeight: 600, color: '#92400E', borderColor: '#FCD34D', bgcolor: '#FFFBEB' }}
+                    >
+                      Invoice
+                    </Button>
                     <Button
                       variant="outlined"
                       onClick={() => navigate('/sales')}
-                      sx={{ textTransform: 'none', fontWeight: 600, flex: { xs: 1, md: 'initial' }, px: 3 }}
+                      sx={{ textTransform: 'none', fontWeight: 600, px: 2 }}
                     >
                       Cancel
                     </Button>
@@ -423,12 +480,11 @@ export const SalesOrderCreatePage: React.FC = () => {
                         bgcolor: '#14532D',
                         textTransform: 'none',
                         fontWeight: 700,
-                        flex: { xs: 1, md: 'initial' },
-                        px: 4,
+                        px: 3,
                         '&:hover': { bgcolor: '#166534' },
                       }}
                     >
-                      {createMutation.isPending ? 'Saving...' : 'Confirm Sales Order'}
+                      {createMutation.isPending ? 'Saving...' : 'Save Order'}
                     </Button>
                   </Box>
                 </Grid>

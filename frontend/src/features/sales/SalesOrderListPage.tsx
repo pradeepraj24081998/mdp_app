@@ -417,33 +417,53 @@ export const SalesOrderListPage: React.FC = () => {
                               <StatusBadge status={so.status} />
                             </TableCell>
                             <TableCell align="center" onClick={(e) => e.stopPropagation()} sx={{ whiteSpace: 'nowrap' }}>
-                              <Tooltip title="Download Quotation PDF">
-                                <IconButton
+                              <Box sx={{ display: 'inline-flex', gap: 0.75, alignItems: 'center' }}>
+                                <Button
                                   size="small"
+                                  variant="outlined"
+                                  startIcon={<DescriptionOutlinedIcon sx={{ fontSize: 15 }} />}
                                   onClick={() => generateQuotationPdf(so)}
-                                  sx={{ color: '#2563EB', '&:hover': { bgcolor: '#EFF6FF' } }}
+                                  sx={{
+                                    textTransform: 'none',
+                                    fontWeight: 600,
+                                    fontSize: '0.72rem',
+                                    py: 0.25,
+                                    px: 1,
+                                    color: '#1E40AF',
+                                    borderColor: '#BFDBFE',
+                                    bgcolor: '#EFF6FF',
+                                  }}
                                 >
-                                  <DescriptionOutlinedIcon fontSize="small" />
-                                </IconButton>
-                              </Tooltip>
-                              <Tooltip title="Download Invoice PDF">
-                                <IconButton
+                                  Quotation
+                                </Button>
+                                <Button
                                   size="small"
+                                  variant="outlined"
+                                  startIcon={<PictureAsPdfOutlinedIcon sx={{ fontSize: 15 }} />}
                                   onClick={() => generateInvoicePdf(so)}
-                                  sx={{ color: '#D97706', '&:hover': { bgcolor: '#FFFBEB' } }}
+                                  sx={{
+                                    textTransform: 'none',
+                                    fontWeight: 600,
+                                    fontSize: '0.72rem',
+                                    py: 0.25,
+                                    px: 1,
+                                    color: '#92400E',
+                                    borderColor: '#FDE68A',
+                                    bgcolor: '#FFFBEB',
+                                  }}
                                 >
-                                  <PictureAsPdfOutlinedIcon fontSize="small" />
-                                </IconButton>
-                              </Tooltip>
-                              <Tooltip title="View Order Details">
-                                <IconButton
-                                  size="small"
-                                  onClick={() => navigate(`/sales/orders/${so.id}`)}
-                                  sx={{ color: '#16A34A', '&:hover': { bgcolor: '#F0FDF4' } }}
-                                >
-                                  <VisibilityOutlinedIcon fontSize="small" />
-                                </IconButton>
-                              </Tooltip>
+                                  Invoice
+                                </Button>
+                                <Tooltip title="View Order">
+                                  <IconButton
+                                    size="small"
+                                    onClick={() => navigate(`/sales/orders/${so.id}`)}
+                                    sx={{ color: '#16A34A', '&:hover': { bgcolor: '#F0FDF4' } }}
+                                  >
+                                    <VisibilityOutlinedIcon fontSize="small" />
+                                  </IconButton>
+                                </Tooltip>
+                              </Box>
                             </TableCell>
                           </TableRow>
                         );
