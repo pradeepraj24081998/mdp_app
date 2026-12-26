@@ -45,6 +45,9 @@ class InwardReceiptSerializer(serializers.ModelSerializer):
             'is_stock_updated', 'status', 'notes', 'items', 'created_at'
         ]
         read_only_fields = ['id', 'inward_number', 'is_stock_updated', 'status', 'created_at']
+        extra_kwargs = {
+            'received_by': {'required': False, 'allow_null': True},
+        }
 
     def validate(self, attrs):
         po = attrs.get('purchase_order')
@@ -66,9 +69,6 @@ class InwardReceiptSerializer(serializers.ModelSerializer):
         if not invoice_number or not invoice_number.strip():
             raise serializers.ValidationError({'invoice_number': 'Vendor Delivery Bill / Invoice Number is required.'})
         attrs['invoice_number'] = invoice_number.strip()
-
-        if not attrs.get('received_by'):
-            raise serializers.ValidationError({'received_by': 'Receiving workforce staff member is required.'})
 
         if not attrs.get('received_date'):
             raise serializers.ValidationError({'received_date': 'Delivery received date is required.'})
