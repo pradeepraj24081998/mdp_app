@@ -117,10 +117,6 @@ export const InwardListPage: React.FC = () => {
       errors.invoiceNumber = 'Vendor Delivery Bill / Invoice No is required.';
     }
 
-    if (!receivedBy.trim()) {
-      errors.receivedBy = 'Please select the workforce staff member who received the delivery.';
-    }
-
     return errors;
   };
 
@@ -159,13 +155,6 @@ export const InwardListPage: React.FC = () => {
 
   const handleReceivedByChange = (val: string) => {
     setReceivedBy(val);
-    if (touched.receivedBy) {
-      setFormErrors((prev) => ({
-        ...prev,
-        receivedBy: val.trim() ? undefined : 'Please select the workforce staff member who received the delivery.',
-        general: undefined,
-      }));
-    }
   };
 
   const createInwardMutation = useMutation({
@@ -176,7 +165,7 @@ export const InwardListPage: React.FC = () => {
         vendor: poObj?.vendor,
         received_date: receivedDate,
         invoice_number: invoiceNumber.trim(),
-        received_by: receivedBy,
+        received_by: receivedBy || null,
         notes: notes.trim(),
       });
       return res.data;
@@ -469,27 +458,18 @@ export const InwardListPage: React.FC = () => {
                 onChange={(e) => handleInvoiceChange(e.target.value)}
                 onBlur={() => setTouched((prev) => ({ ...prev, invoiceNumber: true }))}
                 error={Boolean(touched.invoiceNumber && formErrors.invoiceNumber)}
-                helperText={
-                  (touched.invoiceNumber && formErrors.invoiceNumber) ||
-                  'Enter the physical delivery challan or invoice bill number provided by the delivery vehicle'
-                }
+                helperText={touched.invoiceNumber && formErrors.invoiceNumber}
               />
 
               <TextField
                 select
                 fullWidth
                 size="small"
-                label="Received By (Workforce Staff)"
-                required
+                label="Received By (Optional)"
                 value={receivedBy}
                 onChange={(e) => handleReceivedByChange(e.target.value)}
-                onBlur={() => setTouched((prev) => ({ ...prev, receivedBy: true }))}
-                error={Boolean(touched.receivedBy && formErrors.receivedBy)}
-                helperText={
-                  (touched.receivedBy && formErrors.receivedBy) ||
-                  'Select the store keeper or workforce staff receiving goods at the factory gate'
-                }
               >
+                <MenuItem value="">-- None --</MenuItem>
                 {employees.map((emp) => (
                   <MenuItem key={emp.id} value={emp.id}>
                     {emp.employee_code} - {emp.name} ({emp.designation_name || 'Staff'})

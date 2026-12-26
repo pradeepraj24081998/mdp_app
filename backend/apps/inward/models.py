@@ -20,7 +20,9 @@ class InwardReceipt(BaseModel):
     shipment = models.ForeignKey('shipping.Shipment', on_delete=models.SET_NULL, null=True, blank=True, related_name='inward_receipts')
     received_by = models.ForeignKey(
         'employees.Employee',
-        on_delete=models.PROTECT,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name='received_inwards',
         help_text="Store keeper / workforce employee who physically received goods at gate"
     )
