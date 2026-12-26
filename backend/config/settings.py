@@ -30,7 +30,16 @@ if env_file.exists():
 
 SECRET_KEY = env('SECRET_KEY')
 DEBUG = env('DEBUG')
-ALLOWED_HOSTS = env('ALLOWED_HOSTS')
+_env_hosts = [h.strip() for h in env('ALLOWED_HOSTS') if h.strip()]
+if '*' in _env_hosts:
+    ALLOWED_HOSTS = ['*']
+else:
+    ALLOWED_HOSTS = list(dict.fromkeys(_env_hosts + [
+        'localhost',
+        '127.0.0.1',
+        '.onrender.com',
+        'mdp-backend-7qvc.onrender.com',
+    ]))
 
 INSTALLED_APPS = [
     # Django core apps
